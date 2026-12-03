@@ -248,7 +248,7 @@ function renderNode(){const k=nodeKey();if(!k)return contextBar()+`<div class="d
  `<li class="node-field"><b>${d.planLabel}</b><div>${s.plan?(s.plan==='No lo sé'?`<p>Aún no lo sabes: el análisis no asume una intención.</p>`:`<p>Entendí: <strong>${escapeHTML(d.said(s.plan))}</strong>.</p>`)+`<span class="src">Lo dijiste tú; no se toma como verdadero sin comprobarlo.</span><div class="node-actions"><button type="button" class="mini" data-node-plan="">✎ Corregir</button></div>`:`<p>${escapeHTML(d.ask)}</p><div class="node-actions">${d.plans.map(p=>`<button type="button" class="mini" data-node-plan="${escapeHTML(p)}">${escapeHTML(p)}</button>`).join('')}</div>`}</div></li>`+
  `<li class="node-field"><b>Criterios</b><div><div>${s.criteria.map(c=>`<span class="crit">${escapeHTML(c)}<button type="button" data-node-crit-del="${escapeHTML(c)}" aria-label="Quitar ${escapeHTML(c)}">×</button></span>`).join('')||'<span class="src">Sin criterios</span>'}</div><div class="node-actions">${s.addCrit?d.extra.filter(c=>!s.criteria.includes(c)).map(c=>`<button type="button" class="mini" data-node-crit="${escapeHTML(c)}">＋ ${escapeHTML(c)}</button>`).join(''):`<button type="button" class="mini" data-node-add-crit>＋ Añadir criterio</button>`}</div></div></li>`+
  (isBranch?branchEvidence(k):errorEvidence(k,d,s))+
- `<li class="node-field"><b>Resultado</b><div><p>${d.result(s)}</p><span class="src">${/^c\d/.test(k)?'Calculado con Stockfish.':'Simulado, sin motor.'}</span>${isBranch?chooseHtml(k):`<div class="node-actions"><button type="button" class="mini ${s.pendingAnalysis?'on':''}" data-node-pend aria-pressed="${s.pendingAnalysis}">◷ ${s.pendingAnalysis?'Quitar pendiente':'Dejar pendiente de análisis'}</button></div>`}</div></li></ol>`+
+ `<li class="node-field"><b>Resultado</b><div><p>${d.result(s)}</p><span class="src">${/^c\d/.test(k)?'Calculado con Stockfish.':/^e\d/.test(k)?'Calculado con Stockfish; tu plan y lo que hizo el rival los indicas tú.':'Simulado, sin motor.'}</span>${isBranch?chooseHtml(k):`<div class="node-actions"><button type="button" class="mini ${s.pendingAnalysis?'on':''}" data-node-pend aria-pressed="${s.pendingAnalysis}">◷ ${s.pendingAnalysis?'Quitar pendiente':'Dejar pendiente de análisis'}</button></div>`}</div></li></ol>`+
  `<div class="node-footer"><button type="button" class="confirm-btn" data-node-confirm ${s.saved&&!s.dirty?'disabled':''}>✓ Confirmar y guardar</button>${others.length?`<span class="compare-links">Comparar con: ${others.map(o=>`<button type="button" class="mini" data-node-go="${o}">${nodeData[o].short}</button>`).join('')}</span>`:''}${isBranch?'':`<button type="button" class="mini" data-node-next>Siguiente error →</button>`}</div>`;}
 // Tarea 1 · 1.2: respuestas del rival (R1, R2) y su consecuencia con botones (Johnson 3.2).
 function branchEvidence(k){const rs=replies[k]||[],sel=selectedReply();
@@ -377,6 +377,20 @@ function lineaPartida(){const p=IAJ.partida,rival=NEGRAS?p.blancas:p.negras,url=
  // «Probar» es un ejercicio escrito para la jugada 12 de la partida de ejemplo.
  if(!EJEMPLO){const t=document.querySelector('.view-tab[data-view="learn"]');if(t)t.hidden=true;}
 })();
+// Explicación de cualquier error propio armada con los datos del motor (explicar.js).
+function nodoError(f,ex){const san=ex.jugada,txt=s=>escapeHTML(s),prob=IAJ.explicar.problema(ex),r=ex.respuesta;
+ const real=ex.jugoRival?(ex.rivalAcerto?` En la partida el rival jugó justo eso: ${txt(ex.jugoRival)}.`:` En la partida el rival jugó ${txt(ex.jugoRival)}.`):'';
+ return {short:san,title:`${txt(san)} <span class="tag mine">Jugaste</span>`,goals:[`Entender por qué ${san} fue un error`,`Saber si ${f.best} era mejor`],
+  ask:`¿Qué buscabas con ${san}?`,planLabel:'Tu plan',said:p=>'querías '+p.charAt(0).toLowerCase()+p.slice(1),
+  plans:['Atacar una pieza','Defender una pieza','Mejorar una pieza','No lo sé'],criteria:['Material'],extra:['Seguridad del rey','Capturas disponibles','Piezas sin defensa'],
+  rival:ex.jugoRival||(r?r.san:'su respuesta'),arrows:r?[[r.from,r.to,'rival']]:[],
+  evidence:`Según Stockfish, ${txt(prob)}.${real}`,
+  result:s=>{const idea=s.plan&&s.plan!=='No lo sé'?`Tu idea (${txt(s.plan.charAt(0).toLowerCase()+s.plan.slice(1))}) explica ${txt(san)}, pero `:`${txt(san)}: `;
+   return `${idea}${txt(prob)}. ${txt(f.error)} Era mejor <strong>${txt(f.best)}</strong>.`;}};}
+function prepararExplicaciones(filas){if(!IAJ.explicar)return;
+ for(const f of filas){if(!f.propio||(errKey[f.index]&&!/^e\d/.test(errKey[f.index])))continue;
+  const ex=IAJ.explicar.error(f);if(!ex)continue;const k='e'+f.index;errKey[f.index]=k;nodeData[k]=nodoError(f,ex);
+  if(!nodeState[k])nodeState[k]={goal:nodeData[k].goals[0],plan:null,criteria:[...nodeData[k].criteria],evidenceOpen:false,editGoal:false,addCrit:false,saved:false,dirty:false,rivalKind:null,pendingAnalysis:false};}}
 window.IAJ.app={cargarCandidatas(lista,abrir){if(!lista.length){analisisEstado='Stockfish no encontró alternativas para esta jugada.';render();return;}
  for(const k of Object.keys(alternatives))delete alternatives[k];for(const k of Object.keys(replies))delete replies[k];
  lista.forEach(c=>{alternatives[c.key]={san:c.san,from:c.from,to:c.to,fen:c.fen,base:c.base,aim:'Stockfish: '+c.texto};
@@ -387,4 +401,4 @@ window.IAJ.app={cargarCandidatas(lista,abrir){if(!lista.length){analisisEstado='
  if(branch&&!alternatives[branch]){branch=null;reply=null;}chosen=null;for(const k of Object.keys(conseq))delete conseq[k];
  compIndex=lista[0].base+1;if(abrir){currentIndex=compIndex;branch=candidates[0];reply=null;seq=null;mejorFlecha=null;view='node';}
  analisisEstado='Alternativas para '+moves[compIndex].san+' calculadas con Stockfish.';render();},
-actualizarErrores(filas,estado){errorRows=filas;OWN_ERRORS=filas.filter(f=>f.propio).map(f=>f.index);analisisEstado=estado;render();},estado(t){analisisEstado=t;const el=document.getElementById('estado-motor');if(el)el.textContent='♞ '+t;}};
+actualizarErrores(filas,estado){errorRows=filas;prepararExplicaciones(filas);OWN_ERRORS=filas.filter(f=>f.propio).map(f=>f.index);analisisEstado=estado;render();},estado(t){analisisEstado=t;const el=document.getElementById('estado-motor');if(el)el.textContent='♞ '+t;}};

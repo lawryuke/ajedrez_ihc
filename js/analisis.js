@@ -5,6 +5,9 @@ const PROFUNDIDAD = 12;
 // Se mide cuánto baja la probabilidad de ganar (0–100), como en Lichess: así no se exagera
 // cuando la partida ya está muy desbalanceada.
 const ganar = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp)))) - 1);
+// En la apertura (las 5 primeras jugadas de cada lado) la evaluación a esta profundidad tiene ruido:
+// ahí solo se marcan errores y errores graves, no imprecisiones.
+const APERTURA = 10;
 const UMBRAL = [{min:30, tipo:'Error grave', grado:'danger'}, {min:20, tipo:'Error', grado:'danger'}, {min:10, tipo:'Imprecisión', grado:'warning'}];
 const {partida, Motor, app} = window.IAJ;
 const jugadas = partida.jugadas;
@@ -20,13 +23,13 @@ function filasDeErrores(evals){
     const perdida = j.color === 'w' ? antes.cp - despues.cp : despues.cp - antes.cp;
     const caida = j.color === 'w' ? ganar(antes.cp) - ganar(despues.cp) : ganar(despues.cp) - ganar(antes.cp);
     const u = UMBRAL.find(x => caida >= x.min);
-    if(!u) return;
+    if(!u || (u.tipo === 'Imprecisión' && i < APERTURA)) return;
     const mejor = partida.uciAEspanol(j.fenAntes, antes.mejor);
     if(!mejor || mejor === j.sanEs) return;
     const n = Math.floor(i / 2) + 1;
     filas.push({
       index: i, no: j.color === 'w' ? String(n) : n + '...', propio: j.color === partida.color,
-      kind: u.tipo, grade: u.grado,
+      kind: u.tipo, grade: u.grado, pv: despues.pv || [], mate: despues.mate,
       best: (j.color === 'w' ? n + '. ' : n + '... ') + mejor,
       bestFrom: antes.mejor.slice(0, 2), bestTo: antes.mejor.slice(2, 4),
       error: `La evaluación pasa de ${peones(antes.cp)} a ${peones(despues.cp)}: pierde ${peones(perdida)} peones de ventaja.`,
