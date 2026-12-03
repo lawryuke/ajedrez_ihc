@@ -46,7 +46,7 @@ async function analizar(){
   }catch(e){ /* sin almacenamiento: se recalcula */ }
 
   let motor;
-  try{ motor = new Motor('static/motor/stockfish.wasm.js'); }
+  try{ motor = window.IAJ.motor(); }
   catch(e){ app.estado('No se pudo iniciar el motor. Abre esta página desde un servidor local.'); return; }
 
   const fens = [jugadas[0].fenAntes, ...jugadas.map(j => j.fenDespues)];
@@ -60,5 +60,7 @@ async function analizar(){
   app.actualizarErrores(filasDeErrores(evals), 'Análisis de Stockfish listo (profundidad ' + PROFUNDIDAD + ').');
 }
 window.IAJ.analisis = {analizar, filasDeErrores};
-analizar();
+// Después de los errores, las candidatas de la jugada 12 (12. h3) con las respuestas del rival.
+analizar().then(() => window.IAJ.comparar && window.IAJ.comparar.cargar(22))
+  .catch(e => { console.error(e); window.IAJ.app.estado('El motor no pudo terminar el análisis.'); });
 })();

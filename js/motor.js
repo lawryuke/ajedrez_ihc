@@ -33,6 +33,24 @@ class Motor{
     this.cola = tarea.catch(() => {});
     return tarea;
   }
+  // Las n mejores jugadas de una posición (MultiPV), cada una con su evaluación y continuación.
+  evaluarVarias(fen, profundidad, n){
+    const tarea = this.cola.then(async () => {
+      await this.listo;
+      const lineas = {};
+      const f = l => { if(l.startsWith('info') && l.includes(' multipv ') && l.includes(' pv ')) lineas[+l.match(/ multipv (\d+)/)[1]] = l; };
+      this.oyentes.push(f);
+      this.worker.postMessage('setoption name MultiPV value ' + n);
+      this.worker.postMessage('position fen ' + fen);
+      await this.enviar('go depth ' + profundidad, 'bestmove');
+      this.oyentes = this.oyentes.filter(x => x !== f);
+      this.worker.postMessage('setoption name MultiPV value 1');
+      return Object.keys(lineas).map(Number).sort((a, b) => a - b)
+        .map(k => Motor.leer(lineas[k], 'bestmove ' + lineas[k].split(' pv ')[1].trim().split(/\s+/)[0], fen));
+    });
+    this.cola = tarea.catch(() => {});
+    return tarea;
+  }
   static leer(info, fin, fen){
     const mueveBlancas = fen.split(' ')[1] === 'w';
     let cp = 0, mate = null;
@@ -49,4 +67,7 @@ class Motor{
 }
 window.IAJ = window.IAJ || {};
 window.IAJ.Motor = Motor;
+// Un solo motor para toda la página.
+let unico = null;
+window.IAJ.motor = () => unico || (unico = new Motor('static/motor/stockfish.wasm.js'));
 })();
