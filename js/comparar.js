@@ -45,7 +45,7 @@ async function cargar(indice, opciones){
     const g = JSON.parse(localStorage.getItem(clave) || 'null');
     if(g && g.length){ window.IAJ.app.cargarCandidatas(g, abrir); return; }
   }catch(e){}
-  window.IAJ.app.estado('Buscando candidatas y respuestas del rival con Stockfish…');
+  window.IAJ.app.estado('Buscando alternativas con Stockfish…');
   const lista = await candidatasPara(indice);
   try{ localStorage.setItem(clave, JSON.stringify(lista)); }catch(e){}
   window.IAJ.app.cargarCandidatas(lista, abrir);

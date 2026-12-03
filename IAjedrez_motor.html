@@ -89,6 +89,27 @@
 @media(max-width:660px){.node-field{grid-template-columns:1fr;gap:4px}.view-tabs{padding:9px 13px}}
 </style>
 <style>
+/* Tablero: 8 filas y 8 columnas iguales, con o sin piezas; las piezas se escalan con el tablero. */
+.chessboard{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));container-type:inline-size}
+.chessboard .square{overflow:hidden}
+.chessboard .piece{font-size:10cqw}
+.flag{font-weight:800;letter-spacing:-.02em}
+.flag.rival{color:#8b98a7}
+</style>
+<style>
+/* Escritorio: la página ocupa justo la pantalla y cada panel hace scroll por dentro (sin scroll de la página). */
+@media (min-width:1021px) and (min-height:600px){
+ .layout{height:calc(100vh - 71px);min-height:0;grid-template-rows:minmax(0,1fr)}
+ .tree-panel,.board-panel,.right-panel{min-height:0;overflow:hidden}
+ .result-area{min-height:0}
+ .layout{grid-template-columns:minmax(222px,.62fr) minmax(400px,1.3fr) minmax(470px,1.5fr)}
+ .board-main{min-height:0;padding-top:12px;gap:10px}
+ .board-frame{max-width:min(575px,calc(100vh - 380px))}
+ .board-controls{padding:8px 20px 10px}
+ .board-bottom{padding-bottom:12px}
+}
+</style>
+<style>
 /* Importar partida */
 .imp{border:0;border-radius:16px;padding:22px;width:min(520px,94vw);max-height:88vh;color:var(--ink);box-shadow:0 24px 60px #0b1c3540}
 .imp::backdrop{background:#0b1c3566}
@@ -120,7 +141,7 @@
 <body>
 <header class="topbar">
   <div class="brand"><span class="logo" aria-hidden="true">♙</span><div><h1>IAjedrez <span style="font-weight:450;color:#cbdcf2">/ Análisis de partida</span></h1><small>Analiza tu partida terminada, jugada por jugada</small></div></div>
-  <div class="topmeta"><span class="top-pill">✦ v3 · usuarios y tareas + guías de Johnson</span><button class="text-btn" type="button" data-importar title="Traer una partida de Lichess o Chess.com">⇪ Importar partida</button><button class="text-btn" id="reset" type="button" title="Restablecer la vista inicial">↺ Reiniciar</button></div>
+  <div class="topmeta"><span class="top-pill" id="estado-motor" role="status" aria-live="polite">♞ Preparando el motor…</span><button class="text-btn" type="button" data-importar title="Traer una partida de Lichess o Chess.com">⇪ Importar partida</button><button class="text-btn" id="reset" type="button" title="Restablecer la vista inicial">↺ Reiniciar</button></div>
 </header>
 <main class="layout">
   <section class="panel tree-panel" aria-label="Árbol de jugadas">
@@ -129,7 +150,7 @@
       <div class="tree-help">Selecciona una jugada para verla en el tablero. Pulsa «Comparar con otra jugada» en un error: las alternativas aparecen debajo de tu jugada.</div>
       <nav aria-label="Seleccionar jugada" class="tree-list" id="tree"></nav>
     </div>
-    <div class="tree-footer">⚠ Imprecisión &nbsp;·&nbsp; ✖ Error &nbsp;·&nbsp; ⑂ Candidata &nbsp;·&nbsp; <span class="rid">R1</span> Respuesta del rival &nbsp;·&nbsp; ✓ Examinada<br>Diagnósticos de ejemplo, sin motor.</div>
+    <div class="tree-footer"><span class="flag">?!</span> Imprecisión &nbsp;·&nbsp; <span class="flag severe">?</span> Error &nbsp;·&nbsp; <span class="flag severe">??</span> Error grave &nbsp;·&nbsp; ⑂ Candidata &nbsp;·&nbsp; <span class="rid">R1</span> Respuesta del rival &nbsp;·&nbsp; ✓ Examinada<br>Errores calculados con Stockfish en tu navegador.</div>
   </section>
   <section class="panel board-panel" aria-label="Tablero de ajedrez">
     <div class="panel-header"><h2 class="panel-title">Posición de la partida</h2><span class="subtle" id="side-to-move">Turno: negras</span></div>
@@ -140,7 +161,7 @@
       <div class="board-info"><div class="player"><span class="player-icon" aria-hidden="true">♙</span><span>Blancas <span class="player-meta">· tú</span></span></div><span class="subtle">Vista desde blancas</span></div>
     </div>
     <div class="board-controls"><button class="nav-arrow" id="prev" type="button" aria-label="Jugada anterior">‹</button><div class="move-current"><strong id="current-move">12. h3</strong><span id="move-subtitle">Seleccionada en el árbol</span></div><button class="nav-arrow" id="next" type="button" aria-label="Jugada siguiente">›</button></div>
-    <div class="board-bottom"><div class="arrow-legend" id="arrow-legend" aria-hidden="true"></div><span class="sample-tag">Tablero navegable • jugadas de demostración • sin motor de ajedrez</span></div>
+    <div class="board-bottom"><div class="arrow-legend" id="arrow-legend" aria-hidden="true"></div><span class="sample-tag">Tablero navegable • análisis con Stockfish</span></div>
   </section>
   <section class="panel right-panel" aria-label="Resultados del análisis">
     <div class="right-head"><div><h2 id="result-title">Resumen de errores</h2><p id="result-subtitle">Observaciones destacadas de la partida</p></div></div>
@@ -156,7 +177,7 @@
       <div class="composer-top"><label class="composer-label" for="question">Tu consulta</label><span class="composer-context" id="composer-context">Vinculada a 12. h3</span></div>
       <div class="compose-controls"><textarea id="question" class="question" rows="1" maxlength="300" required placeholder="Pregunta sobre esta jugada o un paso del análisis..."></textarea><button class="send" type="submit">Enviar ↗</button></div>
       <div id="notice" class="notice" role="status"></div>
-      <p class="composer-tip">Demostración con respuestas predefinidas: no consulta un modelo de IA ni calcula jugadas con un motor.</p>
+      <p class="composer-tip">Las consultas tienen respuestas predefinidas: todavía no se conectan a un modelo de IA.</p>
     </form>
   </section>
 </main>

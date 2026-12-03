@@ -32,8 +32,8 @@ function filasDeErrores(evals){
       kind: u.tipo, grade: u.grado, pv: despues.pv || [], mate: despues.mate,
       best: (j.color === 'w' ? n + '. ' : n + '... ') + mejor,
       bestFrom: antes.mejor.slice(0, 2), bestTo: antes.mejor.slice(2, 4),
-      error: `La evaluación pasa de ${peones(antes.cp)} a ${peones(despues.cp)}: pierde ${peones(perdida)} peones de ventaja.`,
-      explanation: `Stockfish (profundidad ${PROFUNDIDAD}) prefería ${mejor}.`
+      perdida: peones(Math.abs(perdida)),
+      error: `La evaluación pasa de ${peones(antes.cp)} a ${peones(despues.cp)}: pierde ${peones(perdida)} peones de ventaja.`
     });
   });
   return filas;
@@ -43,7 +43,7 @@ async function analizar(){
   try{
     const guardado = JSON.parse(localStorage.getItem(clave) || 'null');
     if(guardado && guardado.length === jugadas.length + 1){
-      app.actualizarErrores(filasDeErrores(guardado), 'Análisis de Stockfish cargado (profundidad ' + PROFUNDIDAD + ').');
+      app.actualizarErrores(filasDeErrores(guardado), 'Stockfish · análisis cargado');
       return;
     }
   }catch(e){ /* sin almacenamiento: se recalcula */ }
@@ -55,12 +55,12 @@ async function analizar(){
   const fens = [jugadas[0].fenAntes, ...jugadas.map(j => j.fenDespues)];
   const evals = [];
   for(let k = 0; k < fens.length; k++){
-    app.estado(`Analizando la partida con Stockfish… ${k} de ${fens.length - 1} jugadas`);
+    app.estado(`Analizando con Stockfish… ${k} de ${fens.length - 1}`);
     evals.push(await motor.evaluar(fens[k], PROFUNDIDAD));
-    if(k % 6 === 0) app.actualizarErrores(filasDeErrores(evals), `Analizando la partida con Stockfish… ${k} de ${fens.length - 1} jugadas`);
+    if(k % 6 === 0) app.actualizarErrores(filasDeErrores(evals), `Analizando con Stockfish… ${k} de ${fens.length - 1}`);
   }
   try{ localStorage.setItem(clave, JSON.stringify(evals)); }catch(e){}
-  app.actualizarErrores(filasDeErrores(evals), 'Análisis de Stockfish listo (profundidad ' + PROFUNDIDAD + ').');
+  app.actualizarErrores(filasDeErrores(evals), 'Stockfish · análisis listo');
 }
 window.IAJ.analisis = {analizar, filasDeErrores};
 // Las alternativas de cada jugada se calculan cuando el usuario pulsa «Comparar con otra jugada».
