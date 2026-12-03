@@ -28,26 +28,27 @@ async function candidatasPara(indice){
     const resp = await motor.evaluarVarias(a.fen, PROF_RESPUESTAS, N_RESPUESTAS);
     lista.push({
       key: 'c' + (lista.length + 1), base: indice - 1,
-      san: pre + partida.enEspanol(a.m.san), from: a.m.from, to: a.m.to, eval: c.cp, texto: formato(c.cp),
+      san: pre + partida.enEspanol(a.m.san), from: a.m.from, to: a.m.to, fen: a.fen, eval: c.cp, texto: formato(c.cp),
       replies: resp.map((r, k) => {
         const b = r.mejor && jugar(a.fen, r.mejor);
-        return b ? {id: 'R' + (k + 1), san: preRival + partida.enEspanol(b.m.san), from: b.m.from, to: b.m.to, eval: r.cp, texto: formato(r.cp)} : null;
+        return b ? {id: 'R' + (k + 1), san: preRival + partida.enEspanol(b.m.san), from: b.m.from, to: b.m.to, fen: b.fen, eval: r.cp, texto: formato(r.cp)} : null;
       }).filter(Boolean)
     });
   }
   return lista;
 }
 
-async function cargar(indice){
-  const clave = 'iaj-candidatas-v1-' + indice + '-' + partida.pgn.length;
+async function cargar(indice, opciones){
+  const abrir = !!(opciones && opciones.abrir);
+  const clave = 'iaj-candidatas-v2-' + partida.id + '-' + indice;
   try{
     const g = JSON.parse(localStorage.getItem(clave) || 'null');
-    if(g && g.length){ window.IAJ.app.cargarCandidatas(g); return; }
+    if(g && g.length){ window.IAJ.app.cargarCandidatas(g, abrir); return; }
   }catch(e){}
   window.IAJ.app.estado('Buscando candidatas y respuestas del rival con Stockfish…');
   const lista = await candidatasPara(indice);
   try{ localStorage.setItem(clave, JSON.stringify(lista)); }catch(e){}
-  window.IAJ.app.cargarCandidatas(lista);
+  window.IAJ.app.cargarCandidatas(lista, abrir);
 }
 window.IAJ.comparar = {candidatasPara, cargar, formato};
 })();

@@ -1,24 +1,18 @@
 'use strict';
 // Interfaz de IAjedrez. Las jugadas vienen de partida.js y los errores de analisis.js.
 // Cada jugada se representa con la casilla de origen y destino: suficiente para este prototipo visual.
-const moves = IAJ.partida.jugadas.map(j=>({san:j.etiqueta,from:j.from,to:j.to}));
+const moves = IAJ.partida.jugadas.map(j=>({san:j.etiqueta,from:j.from,to:j.to,fen:j.fenDespues,color:j.color}));
+// EJEMPLO: la partida de ejemplo trae explicaciones escritas a mano; una partida importada solo usa el motor.
+const EJEMPLO=IAJ.partida.ejemplo,MI_COLOR=IAJ.partida.color,NEGRAS=MI_COLOR==='b';
+const esMia=i=>!!moves[i]&&moves[i].color===MI_COLOR;
+const FILAS=NEGRAS?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1],COLUMNAS=NEGRAS?'hgfedcba':'abcdefgh'; // el tablero se ve desde tu lado
 // v3 · Tarea 1: varias candidatas (1.1.2-1.1.4), cada una con lo que busca (Johnson 1.3).
-const alternatives={
- d4:{san:'12. d4',from:'d3',to:'d4',base:21,aim:'disputar el centro'},
- be3:{san:'12. Ae3',from:'c1',to:'e3',base:21,aim:'desarrollar el alfil'},
- a4:{san:'12. a4',from:'a2',to:'a4',base:21,aim:'ganar espacio en el flanco de dama'},
- nh4:{san:'12. Ch4',from:'f3',to:'h4',base:21,aim:'llevar el caballo a f5'}
-};
+const alternatives={}; // candidatas de la jugada que se compara: las calcula el motor
 const MAX_CAND=5; // 12. h3 + 4 candidatas como máximo a la vez (Johnson 7.1)
-let candidatasIniciales=['d4','be3'];
+let candidatasIniciales=[],compIndex=null; // compIndex: la jugada propia que se está comparando
 let candidates=candidatasIniciales.slice();
 // Plan 1.2: varias respuestas del rival por candidata; cada una es una variante (subrama R1, R2).
-const replies={
- d4:[{id:'R1',san:'12... exd4',from:'e5',to:'d4'},{id:'R2',san:'12... Ag4',from:'e6',to:'g4'}],
- be3:[{id:'R1',san:'12... Axe3',from:'a7',to:'e3'},{id:'R2',san:'12... d5',from:'d6',to:'d5'}],
- a4:[{id:'R1',san:'12... Ca5',from:'c6',to:'a5'}],
- nh4:[{id:'R1',san:'12... Cxe4',from:'f6',to:'e4'},{id:'R2',san:'12... Axb3',from:'e6',to:'b3'}]
-};
+const replies={}; // respuestas del rival a cada candidata: las calcula el motor
 const CONSEQ=['Pierde un peón','Pierde una torre','Pierde la reina']; // 1.2.3.1-1.2.3.3
 const RIVAL_KIND=['Pieza capturada','Pieza amenazada','Amenaza previa sin resolver']; // 2.2.3.1-2.2.3.3
 let OWN_ERRORS=[]; // errores propios (blancas) según el motor
@@ -28,7 +22,8 @@ let analisisEstado='Preparando el motor…',mejorFlecha=null,verRival=false;
 function detalleSinError(){if(branch)return `<div class="detail-box">Selecciona una fila para ver la explicación.</div>`;
  const m=moves[currentIndex],acciones=[];
  if(errKey[currentIndex])acciones.push(`<button type="button" class="mini" data-open-error="${currentIndex}">Explicar esta jugada →</button>`);
- if(currentIndex===22)acciones.push(`<button type="button" class="mini" data-task="compare">Comparar con otra jugada →</button>`,`<button type="button" class="mini" data-task="seq">Probar la línea que propone la IA →</button>`);
+ if(esMia(currentIndex))acciones.push(`<button type="button" class="mini" data-compare="${currentIndex}">Comparar con otra jugada →</button>`);
+ if(EJEMPLO&&currentIndex===22)acciones.push(`<button type="button" class="mini" data-task="seq">Probar la línea que propone la IA →</button>`);
  return `<div class="detail-box"><b>${escapeHTML(m.san)}.</b> ${errorRows.length?'Stockfish no la marca como error.':'Esperando el análisis del motor.'}${acciones.length?`<div class="node-actions">${acciones.join('')}</div>`:''}</div>`;}
 function botonRival(){const n=errorRows.filter(x=>!x.propio).length;return n?`<div class="node-actions"><button type="button" class="mini" data-ver-rival aria-pressed="${verRival}">${verRival?'Ocultar los errores del rival':'Ver también los errores del rival ('+n+')'}</button></div>`:'';}
 const examined=id=>(replies[id]||[]).some(r=>conseq[id+':'+r.id]);
@@ -40,12 +35,12 @@ const SEQ={base:21,title:'Línea que propone la IA tras 11... Te8',moves:[
 const EXPECTS=[{id:'caballo',text:'Un caballo queda atacado'},{id:'clavada',text:'Una pieza queda clavada'},{id:'centro',text:'Se cambian peones en el centro'},{id:'dama',text:'Se gana la dama del rival'}];
 let seq=null;
 let errorRows=[]; // los llena analisis.js con Stockfish
-const adviceRows=[
+const adviceRows=!EJEMPLO?[]:[
  {index:22,no:'12',strength:'Rey enrocado.',threat:'...d5 disputa el centro.',weakness:'Desarrollo incompleto.',chance:'Avanzar d4.',tip:'Antes de h3, revisa las rupturas centrales.'},
  {index:34,no:'18',strength:'Dama activa.',threat:'...Ca5 ataca con tempo.',weakness:'Exposición de la dama.',chance:'Capturar en b6.',tip:'Busca primero capturas y respuestas forzadas.'},
  {index:41,no:'21...',strength:'Actividad de piezas.',threat:'22. Txa2 gana la dama.',weakness:'Dama sin escape seguro.',chance:'Retirar la dama.',tip:'Verifica piezas indefensas antes de mover.'}
 ];
-const referenceRows=[
+const referenceRows=!EJEMPLO?[]:[
  {index:22,no:'12',concept:'Plan central en estructuras abiertas',resource:'Principios de apertura',url:'https://lichess.org/learn'},
  {index:34,no:'18',concept:'Capturas y cálculo de variantes',resource:'Ejercicios tácticos',url:'https://lichess.org/practice'},
  {index:41,no:'21...',concept:'Seguridad de la dama y piezas indefensas',resource:'Estudios de posiciones',url:'https://lichess.org/study'}
@@ -76,7 +71,7 @@ const baseStepSets={
   ['Elegir un plan','¿Qué aprender de esta situación?','Anota una alternativa y contrasta sus consecuencias.']
  ]
 };
-let currentIndex=22,branch=null,view='summary',expandedStep=1,queryStep=null,expandedOpening=false;
+let currentIndex=EJEMPLO?22:moves.length-1,branch=null,view='summary',expandedStep=1,queryStep=null,expandedOpening=false;
 const threads=Object.create(null);
 // v2 · Nodo de análisis: objetivo, plan del jugador, criterios, evidencia y resultado (proponer → revisar → corregir → conservar).
 const nodeData={
@@ -107,16 +102,18 @@ const currentMove=()=>branch?alternatives[branch]:moves[currentIndex];
 const currentKey=()=>branch?'branch-'+branch:'move-'+currentIndex;
 const moveThreads=(key=currentKey())=>threads[key]||(threads[key]={});
 const countThreads=key=>Object.values(threads[key]||{}).reduce((sum,items)=>sum+items.length,0);
-function mapFromFEN(fen){const map={};let rank=8;for(const row of fen.split('/')){let col=0;for(const c of row){if(/\d/.test(c))col+=Number(c);else map['abcdefgh'[col++]+rank]=c;}rank--;}return map;}
+function mapFromFEN(fen){const map={};let rank=8;for(const row of fen.split(' ')[0].split('/')){let col=0;for(const c of row){if(/\d/.test(c))col+=Number(c);else map['abcdefgh'[col++]+rank]=c;}rank--;}return map;}
 const initialFEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 function apply(map,m){const piece=map[m.from];if(!piece)return;delete map[m.from];map[m.to]=piece;if(m.san.includes('O-O')){const white=piece==='K',from=white?'h1':'h8',to=white?'f1':'f8';map[to]=map[from];delete map[from];}}
-function state(){const map=mapFromFEN(initialFEN),last=branch?alternatives[branch].base:currentIndex;for(let i=0;i<=last;i++)apply(map,moves[i]);
+function state(){if(!branch)return mapFromFEN(moves[currentIndex].fen);
+ {const a=alternatives[branch],r=selectedReply(),f=r?r.fen:a.fen;if(f)return mapFromFEN(f);}
+ const map=mapFromFEN(initialFEN),last=branch?alternatives[branch].base:currentIndex;for(let i=0;i<=last;i++)apply(map,moves[i]);
  if(branch){apply(map,alternatives[branch]);const r=selectedReply();if(r)apply(map,r);}return map;}
 // La posición inicial se restablece sola al cambiar de candidata o de respuesta (Johnson 7.2).
 function selectedReply(){return branch&&reply&&reply.cand===branch?(replies[branch]||[]).find(x=>x.id===reply.id):null;}
 function seqMap(){const map=mapFromFEN(initialFEN);for(let i=0;i<=SEQ.base;i++)apply(map,moves[i]);for(let i=0;i<seq.step;i++)apply(map,SEQ.moves[i]);return map;}
 function renderSeqBoard(){const map=seqMap(),n=SEQ.moves.length,cur=seq.step?SEQ.moves[seq.step-1]:null;let html='';
- for(let r=8;r>=1;r--)for(const file of 'abcdefgh'){const pos=file+r,p=map[pos],dark=(('abcdefgh'.indexOf(file)+r)%2===0);
+ for(const r of FILAS)for(const file of COLUMNAS){const pos=file+r,p=map[pos],dark=(('abcdefgh'.indexOf(file)+r)%2===0);
   const classes=`square ${dark?'dark':'light'} ${cur&&pos===cur.from?'from':''} ${cur&&pos===cur.to?'to':''} ${seq.marked.includes(pos)?'mark':''}`;
   html+=`<div class="${classes}" title="${pos}${p?' · '+names[p]:''}">${p?`<span class="piece ${p===p.toUpperCase()?'white':'black'}" aria-hidden="true">${symbols[p]}</span>`:''}</div>`;}
  const list=cur?[[cur.from,cur.to,'seq']]:[];lastArrows=list;
@@ -134,7 +131,7 @@ function renderBoard(){
  const from=lesson?(learnShowReply?'d6':learnStage==='d4'?'d3':learnStage==='h3'?'h2':''):m.from;
  const to=lesson?(learnShowReply?'d5':learnStage==='d4'?'d4':learnStage==='h3'?'h3':''):m.to;
  const targets=learnStage==='ready'&&learnSelected==='$d3'?['d4']:learnStage==='ready'&&learnSelected==='$h2'?['h3']:[];
- let html='';for(let r=8;r>=1;r--)for(const file of 'abcdefgh'){
+ let html='';for(const r of FILAS)for(const file of COLUMNAS){
   const pos=file+r,p=map[pos],dark=(('abcdefgh'.indexOf(file)+r)%2===0),classes=`square ${dark?'dark':'light'} ${pos===from?'from':''} ${pos===to?'to selected-square':''} ${lesson?'learn-square':''} ${learnSelected==='$'+pos?'learn-origin':''} ${targets.includes(pos)?'target-hint':''}`;
   const inner=p?`<span class="piece ${p===p.toUpperCase()?'white':'black'}" aria-hidden="true">${symbols[p]}</span>`:'';
   html+=lesson?`<button type="button" class="${classes}" data-square="${pos}" aria-label="${pos}${p?', '+names[p]:', vacía'}" title="${pos}${p?' · '+names[p]:''}">${inner}</button>`:`<div class="${classes}" title="${pos}${p?' · '+names[p]:''}">${inner}</div>`;
@@ -143,17 +140,19 @@ function renderBoard(){
  $('board').setAttribute('aria-label',lesson?'Tablero de práctica interactivo. Selecciona una pieza y luego la casilla de destino.':`Tablero después de ${m.san}, de ${m.from} a ${m.to}. Flechas: ${lastArrows.map(a=>ARROW[a[2]].label+' de '+a[0]+' a '+a[1]).join('; ')}.`);
  $('current-move').textContent=lesson?(learnShowReply?'12... d5 (simulado)':learnStage==='ready'?'Tu turno: blancas':learnStage==='d4'?'12. d4 (prueba)':'12. h3 (prueba)'):m.san;
  $('move-subtitle').textContent=lesson?'Modo Probar · ejercicio guiado':branch?(selectedReply()?'Candidata + respuesta '+reply.id:'Candidata · la posición se restablece sola'):'Posición seleccionada';
- $('side-to-move').textContent=lesson?'Modo práctica':branch||currentIndex%2===0?'Turno: negras':'Turno: blancas';
+ $('side-to-move').textContent=lesson?'Modo práctica':turnoTras()==='w'?'Turno: negras':'Turno: blancas';
  $('prev').disabled=lesson||(!branch&&currentIndex<=0);$('next').disabled=lesson||(!branch&&currentIndex>=moves.length-1);
  const hint=$('board-mode-hint');hint.hidden=!lesson;if(lesson)hint.textContent=learnStage==='ready'?'Tablero interactivo: toca d3 y después d4, o prueba h2 → h3.':learnShowReply?'Respuesta ilustrativa ...d5 sobre el tablero.':`Has probado ${learnStage==='d4'?'12. d4':'12. h3'}. Explora la respuesta o reinicia.`;
 }
 // v2 · Flechas: jugada de la partida (azul oscuro, continua), alternativa (verde claro, discontinua), idea del rival (gris medio, punteada), tu jugada para comparar (gris claro, fina). Brillos distintos para que se distingan en escala de grises (Johnson 4.1).
 const ARROW={real:{c:'#103a8c',d:'',w:.18,label:'Jugada de la partida'},alt:{c:'#29b077',d:'.15 .09',w:.17,label:'Candidata'},rival:{c:'#55606e',d:'.04 .1',w:.15,label:'Respuesta del rival (R1, R2…)'},ghost:{c:'#8b98a7',d:'.04 .1',w:.11,label:'Tu jugada (para comparar)'},seq:{c:'#103a8c',d:'',w:.18,label:'Movimiento de la secuencia'}};
 let lastArrows=[];
-function sqXY(s){return ['abcdefgh'.indexOf(s[0])+.5,8-Number(s[1])+.5];}
+function sqXY(s){const x='abcdefgh'.indexOf(s[0]),y=8-Number(s[1]);return NEGRAS?[7-x+.5,7-y+.5]:[x+.5,y+.5];}
+// Color de la última jugada que se ve en el tablero (para saber a quién le toca).
+function turnoTras(){if(!branch)return moves[currentIndex].color;return selectedReply()?(MI_COLOR==='w'?'b':'w'):MI_COLOR;}
 function arrowList(lesson,m){const list=[];
  if(lesson){if(learnStage==='d4')list.push(['d3','d4','alt']);if(learnStage==='h3')list.push(['h2','h3','real']);if(learnShowReply)list.push(['d6','d5','rival']);}
- else if(branch){const a=alternatives[branch];list.push([a.from,a.to,'alt']);list.push(['h2','h3','ghost']);
+ else if(branch){const a=alternatives[branch];list.push([a.from,a.to,'alt']);const propia=moves[a.base+1];list.push([propia.from,propia.to,'ghost']);
   const sel=selectedReply(),rs=sel?[sel]:(view==='node'?replies[branch]||[]:[]);for(const r of rs)list.push([r.from,r.to,'rival',r.id]);}
  else{list.push([m.from,m.to,'real']);if(mejorFlecha&&mejorFlecha.index===currentIndex)list.push([mejorFlecha.from,mejorFlecha.to,'alt']);}
  if(!lesson&&view==='node'){const k=nodeKey(),s=k&&nodeState[k];if(s&&s.evidenceOpen)for(const a of nodeData[k].arrows)list.push(a);}
@@ -167,8 +166,20 @@ function arrowsSvg(list){if(!list.length)return '';let defs='',body='';
  return `<svg class="board-arrows" viewBox="0 0 8 8" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;}
 function renderLegend(){const el=$('arrow-legend');if(!el)return;const types=[...new Set(lastArrows.map(a=>a[2]))];
  el.innerHTML=types.map(t=>{const a=ARROW[t];return `<span><svg viewBox="0 0 30 10"><line x1="2" y1="5" x2="23" y2="5" stroke="${a.c}" stroke-width="3" stroke-linecap="round" ${a.d?`stroke-dasharray="${a.d.split(' ').map(v=>v*18).join(' ')}"`:''}/><path d="M22,1 L29,5 L22,9 z" fill="${a.c}"/></svg>${a.label}</span>`;}).join('');}
-const defaultShow=[0,1,2,3,20,21,22,23,24,34,35,41,42];
-function treeNode(i){const m=moves[i],selected=!branch&&currentIndex===i,bad=errorRows.find(x=>x.index===i),count=countThreads('move-'+i);return `<div class="tree-entry ${selected?'selected':''}"><button type="button" class="tree-move" data-index="${i}" ${selected?'aria-current="true"':''}><span>${escapeHTML(m.san)} ${i===22?'<span class="tag mine">Jugaste</span>':''}${bad?` <span class="flag ${bad.grade==='danger'?'severe':''}" title="${bad.kind}">${bad.grade==='danger'?'✖':'⚠'}</span>`:''}</span>${count?`<span class="query-count">◌ ${count}</span>`:''}</button></div>`;}
+const defaultShow=EJEMPLO?[0,1,2,3,20,21,22,23,24,34,35,41,42]:[0,1,2,3,moves.length-2,moves.length-1];
+// En el árbol siempre se ven tus errores (con la jugada anterior), la jugada que comparas y la seleccionada.
+function visibles(){return [...defaultShow,...errorRows.filter(x=>x.propio).flatMap(x=>[x.index-1,x.index]),...(compIndex!==null?[compIndex]:[]),currentIndex];}
+function accionesError(sel){const a=[];
+ if(errKey[sel.index])a.push(`<button type="button" class="mini" data-open-error="${sel.index}">Explicar este error →</button>`);
+ if(sel.propio)a.push(`<button type="button" class="mini" data-compare="${sel.index}">Comparar con otra jugada →</button>`);
+ if(EJEMPLO&&sel.index===22)a.push(`<button type="button" class="mini" data-task="seq">Probar la línea que propone la IA →</button>`);
+ return a.length?`<div class="node-actions">${a.join('')}</div>`:'';}
+// Compara cualquier jugada propia: el motor calcula las alternativas y las respuestas del rival.
+function compararJugada(i){if(!esMia(i))return;
+ if(compIndex===i&&candidates.length){selectMove(i,candidates[0]);view='node';render();$('results').scrollTop=0;return;}
+ analisisEstado='Buscando alternativas para '+moves[i].san+' con Stockfish…';renderResult();
+ IAJ.comparar.cargar(i,{abrir:true}).catch(e=>{console.error(e);analisisEstado='El motor no pudo calcular las alternativas.';renderResult();});}
+function treeNode(i){const m=moves[i],selected=!branch&&currentIndex===i,bad=errorRows.find(x=>x.index===i),count=countThreads('move-'+i);return `<div class="tree-entry ${selected?'selected':''}"><button type="button" class="tree-move" data-index="${i}" ${selected?'aria-current="true"':''}><span>${escapeHTML(m.san)} ${i===compIndex?'<span class="tag mine">Jugaste</span>':''}${bad?` <span class="flag ${bad.grade==='danger'?'severe':''}" title="${bad.kind}">${bad.grade==='danger'?'✖':'⚠'}</span>`:''}</span>${count?`<span class="query-count">◌ ${count}</span>`:''}</button></div>`;}
 function branchNode(id){const alt=alternatives[id],selected=branch===id,count=countThreads('branch-'+id);
  let html=`<div class="tree-entry ${selected&&!selectedReply()?'selected':''}"><button type="button" class="tree-move" data-branch="${id}" ${selected?'aria-current="true"':''}><span>${escapeHTML(alt.san)}<span class="tag alt">Rama</span>${examined(id)?'<span class="tag ok" title="Examinada">✓</span>':''}${chosen===id?'<span class="tag pick">★ Elegida</span>':''}<span class="aim">${escapeHTML(alt.aim.startsWith('Stockfish')?alt.aim:'busca: '+alt.aim)}</span></span>${count?`<span class="query-count">◌ ${count}</span>`:''}</button></div>`;
  // Johnson 2.1: las respuestas del rival quedan agrupadas debajo de su candidata.
@@ -176,12 +187,13 @@ function branchNode(id){const alt=alternatives[id],selected=branch===id,count=co
  return html;}
 function candidateBlock(){const free=Object.keys(alternatives).filter(k=>!candidates.includes(k)),done=candidates.filter(examined).length;
  return `<div class="branch-wrap"><div class="branch-label">⑂ Candidatas · ${done} de ${candidates.length} examinadas</div>${candidates.map(branchNode).join('')}${
-  candidates.length+1<MAX_CAND&&free.length?`<div class="tree-entry"><button type="button" class="tree-move muted" data-add-cand="${free[0]}">＋ Agregar candidata</button></div>`:`<div class="branch-note">Máximo ${MAX_CAND} jugadas a la vez (12. h3 y ${MAX_CAND-1} candidatas).</div>`}</div>`;}
-function renderTree(){let html='';for(let i=0;i<moves.length;i++){
- if(!expandedOpening&&i===4){html+=`<div class="tree-entry"><button class="tree-move muted" type="button" data-open="1">⋯ &nbsp; Mostrar jugadas 3–10</button></div>`;i=19;continue;}
- if(!expandedOpening&&i>=25&&!defaultShow.includes(i)){if(i===25||i===36)html+=`<div class="tree-entry"><button class="tree-move muted" type="button" data-open="1">⋯ &nbsp; Ver secuencia completa</button></div>`;continue;}
+  candidates.length+1<MAX_CAND&&free.length?`<div class="tree-entry"><button type="button" class="tree-move muted" data-add-cand="${free[0]}">＋ Agregar candidata</button></div>`:`<div class="branch-note">Máximo ${MAX_CAND} jugadas a la vez (${escapeHTML(moves[compIndex].san)} y ${MAX_CAND-1} candidatas).</div>`}</div>`;}
+function renderTree(){let html='';const vis=new Set(visibles());for(let i=0;i<moves.length;i++){
+ // Las jugadas que no están a la vista se agrupan en un botón para mostrarlas.
+ if(!expandedOpening&&!vis.has(i)){let j=i;while(j+1<moves.length&&!vis.has(j+1))j++;
+  if(j>i){html+=`<div class="tree-entry"><button class="tree-move muted" type="button" data-open="1">⋯ &nbsp; Mostrar ${j-i+1} jugadas (${escapeHTML(moves[i].san)} – ${escapeHTML(moves[j].san)})</button></div>`;i=j;continue;}}
  html+=treeNode(i);
- if(i===22)html+=candidateBlock();
+ if(i===compIndex&&candidates.length)html+=candidateBlock();
  }
  if(expandedOpening)html+=`<div class="tree-entry"><button class="tree-move muted" type="button" data-open="0">− &nbsp; Contraer jugadas anteriores</button></div>`;
  $('tree').innerHTML=html;
@@ -195,13 +207,13 @@ function taskCards(){return `<div class="demo-intro"><strong>Tres tareas</strong
 <button class="demo-card" data-task="compare"><span class="task-no">TAREA 2</span><strong>Comparar con otra posible</strong><small>Lista candidatas y prueba las respuestas del rival.</small></button>
 <button class="demo-card" data-task="seq"><span class="task-no">TAREA 3</span><strong>Comprobar una idea</strong><small>Di qué esperas y reprodúcela con flechas.</small></button></div>`;}
 // Plan 2: un error propio está revisado si su nodo quedó guardado o pendiente de análisis (Johnson 8.2).
-const errKey={22:'h3',34:'dc4'};
+const errKey=EJEMPLO?{22:'h3',34:'dc4'}:{};
 const errDone=i=>{const s=nodeState[errKey[i]];return s?(s.pendingAnalysis?'pend':(s.saved&&!s.dirty?'ok':'')):'';};
 function renderSummary(){const sel=!branch&&(mejorFlecha?errorRows.find(x=>x.index===mejorFlecha.origen):errorRows.find(x=>x.index===currentIndex)),own=OWN_ERRORS.filter(i=>errDone(i)).length;
- return `<div class="import-line">♙ <b>Partida terminada importada de Lichess</b> (ejemplo). Selecciona un error para revisarlo.</div><p class="err-progress" id="estado-motor">♞ ${escapeHTML(analisisEstado)}</p>`+contextBar()+intro('Errores prioritarios','Selecciona una fila')+`<p class="err-progress">Tus errores revisados: <b>${own} de ${OWN_ERRORS.length}</b></p><div class="table-wrap"><table class="results-table compact"><thead><tr><th>Jugada</th><th>Tipo</th><th>Mejor jugada</th></tr></thead><tbody>${errorRows.filter(x=>x.propio||verRival).map(x=>{const d=errDone(x.index);return `<tr class="${sel===x?'highlight-row':''}" data-jump="${x.index}" tabindex="0" title="Ir a la jugada ${x.no}"><td><b>${x.no}</b>${d==='ok'?' <span class="tag ok">✓ Revisado</span>':d==='pend'?' <span class="tag pick">◷ Pendiente</span>':''}${OWN_ERRORS.includes(x.index)?'':' <span class="src" style="display:inline">(rival)</span>'}</td><td><span class="kind ${x.grade}">${x.grade==='danger'?'✖':'⚠'} ${x.kind}</span></td><td><strong>${x.best}</strong></td></tr>`;}).join('')}</tbody></table></div>${sel?`<div class="detail-box"><b>${sel.no} · ${sel.kind}.</b> ${sel.error}<br><b>Idea:</b> ${sel.explanation}<div class="node-actions"><button type="button" class="mini" data-best="${sel.index}">Ver la mejor jugada en el tablero →</button></div>${errKey[sel.index]?`<div class="node-actions"><button type="button" class="mini" data-open-error="${sel.index}">Explicar este error →</button>${sel.index===22?`<button type="button" class="mini" data-task="compare">Comparar con otra jugada →</button><button type="button" class="mini" data-task="seq">Probar la línea que propone la IA →</button>`:''}</div>`:''}</div>`:detalleSinError()}${botonRival()}<p class="table-foot">Errores calculados con Stockfish en tu navegador. Las explicaciones del tutor siguen siendo de ejemplo.</p>`;}
+ return `${lineaPartida()}<p class="err-progress" id="estado-motor">♞ ${escapeHTML(analisisEstado)}</p>`+contextBar()+intro('Errores prioritarios','Selecciona una fila')+`<p class="err-progress">Tus errores revisados: <b>${own} de ${OWN_ERRORS.length}</b></p><div class="table-wrap"><table class="results-table compact"><thead><tr><th>Jugada</th><th>Tipo</th><th>Mejor jugada</th></tr></thead><tbody>${errorRows.filter(x=>x.propio||verRival).map(x=>{const d=errDone(x.index);return `<tr class="${sel===x?'highlight-row':''}" data-jump="${x.index}" tabindex="0" title="Ir a la jugada ${x.no}"><td><b>${x.no}</b>${d==='ok'?' <span class="tag ok">✓ Revisado</span>':d==='pend'?' <span class="tag pick">◷ Pendiente</span>':''}${OWN_ERRORS.includes(x.index)?'':' <span class="src" style="display:inline">(rival)</span>'}</td><td><span class="kind ${x.grade}">${x.grade==='danger'?'✖':'⚠'} ${x.kind}</span></td><td><strong>${x.best}</strong></td></tr>`;}).join('')}</tbody></table></div>${sel?`<div class="detail-box"><b>${sel.no} · ${sel.kind}.</b> ${sel.error}<br><b>Idea:</b> ${sel.explanation}<div class="node-actions"><button type="button" class="mini" data-best="${sel.index}">Ver la mejor jugada en el tablero →</button></div>${accionesError(sel)}</div>`:detalleSinError()}${botonRival()}<p class="table-foot">Errores calculados con Stockfish en tu navegador.${EJEMPLO?' Las explicaciones del tutor siguen siendo de ejemplo.':''}</p>`;}
 function renderAdvice(){return contextBar()+intro('Consejos por jugada','Síntesis de la posición de ejemplo')+`<div class="table-wrap"><table class="results-table" style="min-width:730px"><thead><tr><th>N.º</th><th>Fortalezas</th><th>Amenazas</th><th>Debilidades</th><th>Oportunidades</th><th>Consejos</th></tr></thead><tbody>${adviceRows.map(x=>`<tr class="${!branch&&currentIndex===x.index?'highlight-row':''}" data-jump="${x.index}" tabindex="0"><td><b>${x.no}</b></td><td>${x.strength}</td><td>${x.threat}</td><td>${x.weakness}</td><td>${x.chance}</td><td>${x.tip}</td></tr>`).join('')}</tbody></table></div><p class="table-foot">Haz clic en una fila para localizar la jugada.</p>`;}
 function renderResources(){return contextBar()+intro('Referencias para aprender','Recursos educativos generales')+`<div class="table-wrap"><table class="results-table" style="min-width:490px"><thead><tr><th>N.º de jugada</th><th>Apertura / táctica</th><th>Recurso de referencia</th></tr></thead><tbody>${referenceRows.map(x=>`<tr class="${!branch&&currentIndex===x.index?'highlight-row':''}" data-jump="${x.index}" tabindex="0"><td><b>${x.no}</b></td><td>${x.concept}</td><td><a class="link-resource" href="${x.url}" target="_blank" rel="noopener noreferrer" title="Abrir recurso en otra pestaña" onclick="event.stopPropagation()">${x.resource} ↗</a></td></tr>`).join('')}</tbody></table></div><p class="table-foot">Enlaces externos generales de Lichess. No implican comprobación automática de la posición.</p>`;}
-function getSteps(){if(branch)return baseStepSets.generic;if(currentIndex===22)return baseStepSets.h3;if(currentIndex===34)return baseStepSets.dc4;if(currentIndex===41)return baseStepSets.qa2;return baseStepSets.generic;}
+function getSteps(){if(branch||!EJEMPLO)return baseStepSets.generic;if(currentIndex===22)return baseStepSets.h3;if(currentIndex===34)return baseStepSets.dc4;if(currentIndex===41)return baseStepSets.qa2;return baseStepSets.generic;}
 function simulatedAnswer(question,step){const q=question.toLocaleLowerCase('es');
  if(/d5|ruptura|centro/.test(q))return '...d5 significa que el peón negro de d6 avanza a d5. En este ejemplo es una forma de disputar el centro. Puedes revisar d5 en el tablero mediante «Probar».';
  if(/notaci|significa|símbolo|algebraic/.test(q))return 'En notación algebraica, 12. h3 indica que las blancas avanzan su peón a h3 en la jugada 12; 12... d5 es una respuesta de negras. Haz clic en el árbol para visualizar la posición.';
@@ -227,10 +239,10 @@ function renderLearn(){const success=learnStage==='d4', tried=learnStage!=='read
  <p class="lesson-footer">Nota: este ejercicio permite únicamente las dos jugadas ilustrativas y la respuesta ...d5. No es un tablero de juego libre ni comprueba legalidad con un motor. Puedes regresar a tu análisis cuando quieras.</p>`;
 }
 function nodeKey(){return branch?branch:(errKey[currentIndex]||null);}
-function renderNode(){const k=nodeKey();if(!k)return contextBar()+`<div class="detail-box">Esta jugada todavía no tiene un nodo de análisis. <button type="button" class="mini" data-node-go="h3">Abrir el nodo de 12. h3</button></div>`;
+function renderNode(){const k=nodeKey();if(!k)return contextBar()+`<div class="detail-box">${EJEMPLO?'Esta jugada todavía no tiene un nodo de análisis. <button type="button" class="mini" data-node-go="h3">Abrir el nodo de 12. h3</button>':`Elige una jugada tuya y pulsa «Comparar con otra jugada» para analizarla.${esMia(currentIndex)?` <button type="button" class="mini" data-compare="${currentIndex}">Comparar ${escapeHTML(moves[currentIndex].san)} →</button>`:''}`}</div>`;
  const d=nodeData[k],s=nodeState[k],isBranch=!!alternatives[k],
   st=s.pendingAnalysis?['pending','◷ Pendiente de análisis']:s.saved&&!s.dirty?['saved','✓ Guardado con tus correcciones']:s.dirty?['pending','⟳ Cambiaste algo: revisa y confirma']:['proposed','◇ Propuesta de la IA'],
-  others=(isBranch||k==='h3')?['h3',...candidates].filter(x=>x!==k):[];
+  others=isBranch?[...(EJEMPLO&&compIndex===22?['h3']:[]),...candidates].filter(x=>x!==k):(k==='h3'&&compIndex===22?candidates.slice():[]);
  return contextBar()+`<div class="node-head"><h3>${d.title}</h3><span class="node-status ${st[0]}" role="status">${st[1]}</span></div><ol class="node-fields">`+
  `<li class="node-field"><b>Objetivo</b><div><p>${escapeHTML(s.goal)}</p><div class="node-actions">${s.editGoal?d.goals.map(g=>`<button type="button" class="mini ${g===s.goal?'on':''}" data-node-goal="${escapeHTML(g)}">${escapeHTML(g)}</button>`).join(''):`<button type="button" class="mini" data-node-edit-goal>✎ Corregir objetivo</button>`}</div></div></li>`+
  `<li class="node-field"><b>${d.planLabel}</b><div>${s.plan?(s.plan==='No lo sé'?`<p>Aún no lo sabes: el análisis no asume una intención.</p>`:`<p>Entendí: <strong>${escapeHTML(d.said(s.plan))}</strong>.</p>`)+`<span class="src">Lo dijiste tú; no se toma como verdadero sin comprobarlo.</span><div class="node-actions"><button type="button" class="mini" data-node-plan="">✎ Corregir</button></div>`:`<p>${escapeHTML(d.ask)}</p><div class="node-actions">${d.plans.map(p=>`<button type="button" class="mini" data-node-plan="${escapeHTML(p)}">${escapeHTML(p)}</button>`).join('')}</div>`}</div></li>`+
@@ -250,7 +262,7 @@ function chooseHtml(k){const why=(replies[k]||[]).filter(r=>conseq[k+':'+r.id]).
 // Tarea 2 · 2.2.3: qué hizo el rival, con botones (Johnson 3.2).
 function errorEvidence(k,d,s){return `<li class="node-field"><b>Evidencia</b><div>${s.evidenceOpen?`<p>${d.evidence}</p>`:''}<div class="node-actions"><button type="button" class="mini ${s.evidenceOpen?'on':''}" data-node-evidence aria-pressed="${s.evidenceOpen}">${s.evidenceOpen?'Ocultar':'◎ Ver en el tablero'}</button></div><p class="cq-q">¿Qué hizo el rival con ${escapeHTML(d.rival)}?</p><div class="node-actions">${RIVAL_KIND.map(c=>`<button type="button" class="mini ${s.rivalKind===c?'on':''}" data-node-kind="${c}">${c}</button>`).join('')}</div></div></li>`;}
 function nodeAction(btn){const ds=btn.dataset;
- if(ds.nodeGo!==undefined){currentIndex=22;branch=ds.nodeGo==='h3'?null:ds.nodeGo;reply=null;view='node';secondary=null;queryStep=null;render();$('results').scrollTop=0;return true;}
+ if(ds.nodeGo!==undefined){currentIndex=ds.nodeGo==='h3'?22:compIndex;branch=ds.nodeGo==='h3'?null:ds.nodeGo;reply=null;view='node';secondary=null;queryStep=null;render();$('results').scrollTop=0;return true;}
  if(btn.hasAttribute('data-node-next')){if(!OWN_ERRORS.length)return true;const i=OWN_ERRORS.indexOf(currentIndex),next=OWN_ERRORS[(i+1)%OWN_ERRORS.length];selectMove(next);view='node';render();$('results').scrollTop=0;return true;}
  const k=nodeKey(),s=k&&nodeState[k];if(!s)return false;const changed=()=>{s.dirty=true;render();};
  if(ds.nodeReply!==undefined){reply={cand:k,id:ds.nodeReply};render();return true;}
@@ -299,7 +311,7 @@ function hideMenu(){const el=$('view-menu');if(!el)return;el.hidden=true;$('view
 function beginLearn(){if(view!=='learn')learnReturn={index:currentIndex,branch,view,taskMode,expandedStep,queryStep,secondary};currentIndex=21;branch=null;view='learn';taskMode='learn';secondary=null;queryStep=null;learnStage='ready';learnSelected='';learnShowReply=false;learnHint=false;learnMessage='Selecciona el peón de d3 y luego la casilla d4. También puedes probar h2 → h3.';hideMenu();render();$('results').scrollTop=0;}
 function exitLearn(nextView=null){const original=learnReturn;if(original){currentIndex=original.index;branch=original.branch;expandedStep=original.expandedStep;queryStep=original.queryStep;}learnReturn=null;learnStage='ready';learnSelected='';learnShowReply=false;view=nextView||(original?original.view:'summary');secondary=nextView?null:(original?original.secondary:null);taskMode=nextView?null:(original?original.taskMode:null);render();$('results').scrollTop=0;}
 function setView(next){if(next==='learn'){beginLearn();return;}if(view==='learn'){exitLearn(next);hideMenu();return;}view=next;expandedStep=1;queryStep=null;secondary=null;taskMode=null;hideMenu();render();$('results').scrollTop=0;}
-function startTask(which){hideMenu();$('notice').classList.remove('show');if(which==='seq'){openSeq();return;}if(which==='learn'){beginLearn();return;}if(which==='compare'||which==='plan'){currentIndex=22;branch=which==='compare'?candidates[0]:null;view='node';expandedStep=1;queryStep=null;secondary=null;taskMode=which;render();$('results').scrollTop=0;return;}currentIndex=22;branch=null;view='chain';expandedStep=1;queryStep=null;secondary=null;taskMode=which;if(which==='doubt'){expandedStep=2;openSecondary('¿Qué significa ...d5 y por qué es una amenaza?',2,true);}else{render();$('results').scrollTop=0;}}
+function startTask(which){hideMenu();$('notice').classList.remove('show');if(which==='seq'){openSeq();return;}if(which==='learn'){beginLearn();return;}if(which==='compare'){compararJugada(currentIndex);return;}if(which==='plan'){currentIndex=22;branch=null;view='node';expandedStep=1;queryStep=null;secondary=null;taskMode=which;render();$('results').scrollTop=0;return;}currentIndex=22;branch=null;view='chain';expandedStep=1;queryStep=null;secondary=null;taskMode=which;if(which==='doubt'){expandedStep=2;openSecondary('¿Qué significa ...d5 y por qué es una amenaza?',2,true);}else{render();$('results').scrollTop=0;}}
 function lessonSquare(sq){if(view!=='learn')return;if(learnStage!=='ready'){learnMessage='Ya probaste un movimiento. Pulsa «Reintentar» para elegir otro.';renderResult();return;}
  if(!learnSelected){if(sq==='d3'||sq==='h2'){learnSelected='$'+sq;learnMessage=`Has seleccionado el peón de ${sq}. Ahora pulsa ${sq==='d3'?'d4':'h3'} para completar el movimiento.`;}else learnMessage='En este ejercicio, selecciona primero el peón de d3 o de h2.';renderBoard();renderResult();return;}
  const origin=learnSelected.slice(1),expected=origin==='d3'?'d4':'h3';
@@ -312,9 +324,9 @@ function lessonSquare(sq){if(view!=='learn')return;if(learnStage!=='ready'){lear
 $('board').addEventListener('click',e=>{const sq=e.target.closest('[data-square]');if(sq)lessonSquare(sq.dataset.square);});
 $('view-tabs').addEventListener('click',e=>{const btn=e.target.closest('button[data-view]');if(btn){seq=null;setView(btn.dataset.view);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(secondary){secondary=null;taskMode='error';renderResult();}hideMenu();}});
-$('tree').addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;if(btn.hasAttribute('data-index'))selectMove(+btn.dataset.index);else if(btn.hasAttribute('data-branch')){selectMove(22,btn.dataset.branch);view='node';render();}
+$('tree').addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;if(btn.hasAttribute('data-index'))selectMove(+btn.dataset.index);else if(btn.hasAttribute('data-branch')){selectMove(compIndex,btn.dataset.branch);view='node';render();}
  else if(btn.hasAttribute('data-reply')){reply={cand:branch,id:btn.dataset.reply};seq=null;view='node';render();}
- else if(btn.hasAttribute('data-add-cand')){const id=btn.dataset.addCand;if(candidates.length+1<MAX_CAND&&!candidates.includes(id))candidates.push(id);selectMove(22,id);view='node';render();}
+ else if(btn.hasAttribute('data-add-cand')){const id=btn.dataset.addCand;if(candidates.length+1<MAX_CAND&&!candidates.includes(id))candidates.push(id);selectMove(compIndex,id);view='node';render();}
  else if(btn.hasAttribute('data-open')){expandedOpening=btn.dataset.open==='1';renderTree();}});
 $('results').addEventListener('click',e=>{
  if(e.target.closest('a'))return;
@@ -324,6 +336,7 @@ $('results').addEventListener('click',e=>{
  if(btn.dataset.seq){if(btn.dataset.seq==='close'){seq=null;render();}else seqStep(btn.dataset.seq==='next'?1:-1);return;}
  if(btn.dataset.seqExpect){seq.expect=btn.dataset.seqExpect;render();return;}
  if(btn.dataset.seqMark){const sq=btn.dataset.seqMark;seq.marked=seq.marked.includes(sq)?seq.marked.filter(x=>x!==sq):[...seq.marked,sq];render();return;}
+ if(btn.dataset.compare){compararJugada(+btn.dataset.compare);return;}
  if(btn.hasAttribute('data-ver-rival')){verRival=!verRival;renderResult();return;}
  if(btn.dataset.best){const r=errorRows.find(x=>x.index===+btn.dataset.best);if(r){selectMove(Math.max(0,r.index-1));mejorFlecha={index:currentIndex,origen:r.index,from:r.bestFrom,to:r.bestTo};render();}return;}
  if(btn.dataset.openError){selectMove(+btn.dataset.openError);view='node';render();$('results').scrollTop=0;return;}
@@ -340,24 +353,38 @@ $('results').addEventListener('click',e=>{
  }
 });
 $('results').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-jump]')){e.preventDefault();selectMove(+e.target.dataset.jump);}});
-$('prev').addEventListener('click',()=>{if(seq){seqStep(-1);return;}if(view==='learn')return;if(branch)selectMove(21);else selectMove(Math.max(0,currentIndex-1));});
-$('next').addEventListener('click',()=>{if(seq){seqStep(1);return;}if(view==='learn')return;if(branch)selectMove(23);else selectMove(Math.min(moves.length-1,currentIndex+1));});
+$('prev').addEventListener('click',()=>{if(seq){seqStep(-1);return;}if(view==='learn')return;if(branch)selectMove(compIndex-1);else selectMove(Math.max(0,currentIndex-1));});
+$('next').addEventListener('click',()=>{if(seq){seqStep(1);return;}if(view==='learn')return;if(branch)selectMove(Math.min(moves.length-1,compIndex+1));else selectMove(Math.min(moves.length-1,currentIndex+1));});
 $('ask-form').addEventListener('submit',e=>{
  e.preventDefault();if(view==='learn')return;const field=$('question'),content=field.value.trim();if(!content)return;
  const step=queryStep===null?1:queryStep;
  field.value='';openSecondary(content,step,true);
  const note=$('notice');note.textContent='Respuesta simulada y vinculada a '+currentMove().san+'. Puedes volver al análisis original.';note.classList.add('show');
 });
-$('reset').addEventListener('click',()=>{currentIndex=22;branch=null;view='summary';expandedStep=1;queryStep=null;expandedOpening=false;secondary=null;taskMode=null;learnReturn=null;learnStage='ready';learnSelected='';learnShowReply=false;learnHint=false;resetNodes();
+$('reset').addEventListener('click',()=>{currentIndex=EJEMPLO?22:moves.length-1;branch=null;view='summary';expandedStep=1;queryStep=null;expandedOpening=false;secondary=null;taskMode=null;learnReturn=null;learnStage='ready';learnSelected='';learnShowReply=false;learnHint=false;resetNodes();
  for(const key of Object.keys(threads))delete threads[key];$('question').value='';$('notice').classList.remove('show');hideMenu();render();$('results').scrollTop=0;});
 render();
-window.IAJ.app={cargarCandidatas(lista){if(!lista.length)return;
+// Datos de la partida en la interfaz: jugadores, origen y orientación del tablero.
+function lineaPartida(){const p=IAJ.partida,rival=NEGRAS?p.blancas:p.negras,url=/^https:\/\//.test(p.url)?p.url:'';
+ const datos=EJEMPLO?'<b>Partida terminada importada de Lichess</b> (ejemplo).':`<b>vs ${escapeHTML(rival)}</b> · ${escapeHTML([p.fuente,p.fecha,p.resultado].filter(Boolean).join(' · '))}${url?` · <a class="link-resource" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">ver original ↗</a>`:''}.`;
+ return `<div class="import-line">♙ ${datos} Selecciona un error para revisarlo. <button type="button" class="mini" data-importar>${EJEMPLO?'Importar tu partida':'Importar otra partida'}</button></div>`;}
+(function prepararPartida(){const p=IAJ.partida,info=document.querySelectorAll('.board-info');
+ const jugador=(el,negras,nombre,meta)=>{el.querySelector('.player').innerHTML=`<span class="player-icon ${negras?'black':''}" aria-hidden="true">${negras?'♟':'♙'}</span><span>${escapeHTML(nombre)} <span class="player-meta">· ${meta}</span></span>`;};
+ if(!EJEMPLO&&info.length>=2){jugador(info[0],!NEGRAS,NEGRAS?p.blancas:p.negras,'rival · '+(NEGRAS?'blancas':'negras'));jugador(info[1],NEGRAS,NEGRAS?p.negras:p.blancas,'tú · '+(NEGRAS?'negras':'blancas'));
+  info[0].querySelector('.subtle').textContent=[p.fuente,p.fecha].filter(Boolean).join(' · ');info[1].querySelector('.subtle').textContent=NEGRAS?'Vista desde negras':'Vista desde blancas';}
+ if(NEGRAS)for(const s of ['.ranks','.files']){const el=document.querySelector('.board-frame '+s);if(el)el.append(...[...el.children].reverse());}
+ const sub=document.querySelector('.panel-header .subtle');if(sub&&!EJEMPLO)sub.textContent='Importada de '+p.fuente;
+ // «Probar» es un ejercicio escrito para la jugada 12 de la partida de ejemplo.
+ if(!EJEMPLO){const t=document.querySelector('.view-tab[data-view="learn"]');if(t)t.hidden=true;}
+})();
+window.IAJ.app={cargarCandidatas(lista,abrir){if(!lista.length){analisisEstado='Stockfish no encontró alternativas para esta jugada.';render();return;}
  for(const k of Object.keys(alternatives))delete alternatives[k];for(const k of Object.keys(replies))delete replies[k];
- lista.forEach(c=>{alternatives[c.key]={san:c.san,from:c.from,to:c.to,base:c.base,aim:'Stockfish: '+c.texto};
-  replies[c.key]=c.replies.map(r=>({id:r.id,san:r.san+' ('+r.texto+')',from:r.from,to:r.to}));
-  if(!nodeData[c.key])nodeData[c.key]={short:c.san,title:`${escapeHTML(c.san)} <span class="tag alt">Rama</span>`,goals:[`Saber si ${c.san} era mejor que tu jugada`,`Entender qué cambia con ${c.san}`],ask:'¿Qué quieres comparar?',planLabel:'Qué comparar',said:p=>'quieres comparar '+p.charAt(0).toLowerCase()+p.slice(1),plans:['Quién controla el centro','La seguridad del rey','No lo sé'],criteria:['Control del centro'],extra:['Seguridad del rey','Desarrollo','Material'],evidence:'',arrows:[],result:()=>`Según Stockfish, después de ${c.san} la evaluación queda en ${c.texto}. Mira qué puede responder el rival.`};
+ lista.forEach(c=>{alternatives[c.key]={san:c.san,from:c.from,to:c.to,fen:c.fen,base:c.base,aim:'Stockfish: '+c.texto};
+  replies[c.key]=c.replies.map(r=>({id:r.id,san:r.san+' ('+r.texto+')',from:r.from,to:r.to,fen:r.fen}));
+  nodeData[c.key]={short:c.san,title:`${escapeHTML(c.san)} <span class="tag alt">Rama</span>`,goals:[`Saber si ${c.san} era mejor que tu jugada`,`Entender qué cambia con ${c.san}`],ask:'¿Qué quieres comparar?',planLabel:'Qué comparar',said:p=>'quieres comparar '+p.charAt(0).toLowerCase()+p.slice(1),plans:['Quién controla el centro','La seguridad del rey','No lo sé'],criteria:['Control del centro'],extra:['Seguridad del rey','Desarrollo','Material'],evidence:'',arrows:[],result:()=>`Según Stockfish, después de ${c.san} la evaluación queda en ${c.texto}. Mira qué puede responder el rival.`};
   nodeState[c.key]={goal:nodeData[c.key].goals[0],plan:null,criteria:[...nodeData[c.key].criteria],evidenceOpen:false,editGoal:false,addCrit:false,saved:false,dirty:false,rivalKind:null,pendingAnalysis:false};});
  candidatasIniciales=lista.slice(0,2).map(c=>c.key);candidates=candidatasIniciales.slice();
  if(branch&&!alternatives[branch]){branch=null;reply=null;}chosen=null;for(const k of Object.keys(conseq))delete conseq[k];
- analisisEstado='Candidatas y respuestas del rival calculadas con Stockfish.';render();},
+ compIndex=lista[0].base+1;if(abrir){currentIndex=compIndex;branch=candidates[0];reply=null;seq=null;mejorFlecha=null;view='node';}
+ analisisEstado='Alternativas para '+moves[compIndex].san+' calculadas con Stockfish.';render();},
 actualizarErrores(filas,estado){errorRows=filas;OWN_ERRORS=filas.filter(f=>f.propio).map(f=>f.index);analisisEstado=estado;render();},estado(t){analisisEstado=t;const el=document.getElementById('estado-motor');if(el)el.textContent='♞ '+t;}};

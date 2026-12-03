@@ -88,17 +88,45 @@
 .square.mark{box-shadow:inset 0 0 0 4px #103a8c}.square.mark::before{content:"◆";position:absolute;top:2px;left:4px;font-size:11px;color:#103a8c;z-index:3}
 @media(max-width:660px){.node-field{grid-template-columns:1fr;gap:4px}.view-tabs{padding:9px 13px}}
 </style>
+<style>
+/* Importar partida */
+.imp{border:0;border-radius:16px;padding:22px;width:min(520px,94vw);max-height:88vh;color:var(--ink);box-shadow:0 24px 60px #0b1c3540}
+.imp::backdrop{background:#0b1c3566}
+.imp-cabeza{display:flex;justify-content:space-between;align-items:center;margin:0}
+.imp-cabeza h2{margin:0;font-size:18px}
+.imp-cerrar{border:0;background:transparent;font-size:16px;color:var(--muted);padding:6px;cursor:pointer}
+.imp-sub{color:var(--muted);font-size:13px;margin:6px 0 14px}
+.imp-fuentes{display:flex;gap:6px;margin-bottom:14px}
+.imp-fuentes button,.imp-color button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px;font-weight:700;color:var(--ink);cursor:pointer}
+.imp-fuentes button[aria-pressed="true"],.imp-color button[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-dark)}
+.imp-busqueda label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.imp-fila{display:flex;gap:8px;align-items:flex-start}
+.imp-campo{flex:1;width:100%;border:1px solid #c9d4e2;border-radius:10px;padding:10px;font:inherit;font-size:14px}
+.imp-principal{border:0;background:var(--blue);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.imp-principal:disabled{opacity:.45;cursor:not-allowed}
+.imp-estado{min-height:18px;font-size:13px;color:var(--muted);margin:10px 0}
+.imp-estado.error{color:var(--red)}
+.imp-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:42vh;overflow:auto}
+.imp-partida{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 11px;cursor:pointer;display:grid;gap:2px}
+.imp-partida:hover,.imp-partida:focus-visible{background:var(--blue-soft);border-color:#b4cdf9}
+.imp-partida span{font-size:12px;color:var(--muted)}
+.imp-ficha{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:4px}
+.imp-ficha small{color:var(--muted)}
+.imp-color{border:0;padding:0;margin:0 0 14px;display:flex;gap:6px}
+.imp-color legend{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;padding:0}
+.imp-pie{margin:14px 0 0;text-align:right}
+</style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="logo" aria-hidden="true">♙</span><div><h1>IAjedrez <span style="font-weight:450;color:#cbdcf2">/ Análisis de partida</span></h1><small>Analiza tu partida terminada, jugada por jugada</small></div></div>
-  <div class="topmeta"><span class="top-pill">✦ v3 · usuarios y tareas + guías de Johnson</span><button class="text-btn" id="reset" type="button" title="Restablecer la vista inicial">↺ Reiniciar</button></div>
+  <div class="topmeta"><span class="top-pill">✦ v3 · usuarios y tareas + guías de Johnson</span><button class="text-btn" type="button" data-importar title="Traer una partida de Lichess o Chess.com">⇪ Importar partida</button><button class="text-btn" id="reset" type="button" title="Restablecer la vista inicial">↺ Reiniciar</button></div>
 </header>
 <main class="layout">
   <section class="panel tree-panel" aria-label="Árbol de jugadas">
     <div class="panel-header"><h2 class="panel-title"><span class="icon-dot" aria-hidden="true">⑂</span> Jugadas y variantes</h2><span class="subtle">Importada de Lichess · ejemplo</span></div>
     <div class="tree-scroll">
-      <div class="tree-help">Selecciona una jugada para verla en el tablero. Bajo 12. h3 puedes agregar candidatas y probar varias respuestas del rival.</div>
+      <div class="tree-help">Selecciona una jugada para verla en el tablero. Pulsa «Comparar con otra jugada» en un error: las alternativas aparecen debajo de tu jugada.</div>
       <nav aria-label="Seleccionar jugada" class="tree-list" id="tree"></nav>
     </div>
     <div class="tree-footer">⚠ Imprecisión &nbsp;·&nbsp; ✖ Error &nbsp;·&nbsp; ⑂ Candidata &nbsp;·&nbsp; <span class="rid">R1</span> Respuesta del rival &nbsp;·&nbsp; ✓ Examinada<br>Diagnósticos de ejemplo, sin motor.</div>
@@ -138,6 +166,7 @@
 <script src="js/app.js"></script>
 <script src="js/comparar.js"></script>
 <script src="js/analisis.js"></script>
+<script src="js/importar.js"></script>
 
 </body>
 </html>

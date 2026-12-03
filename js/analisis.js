@@ -8,7 +8,7 @@ const ganar = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1000, M
 const UMBRAL = [{min:30, tipo:'Error grave', grado:'danger'}, {min:20, tipo:'Error', grado:'danger'}, {min:10, tipo:'Imprecisión', grado:'warning'}];
 const {partida, Motor, app} = window.IAJ;
 const jugadas = partida.jugadas;
-const clave = 'iaj-analisis-v1-d' + PROFUNDIDAD + '-' + partida.pgn.length + '-' + jugadas.length;
+const clave = 'iaj-analisis-v2-d' + PROFUNDIDAD + '-' + partida.id;
 
 const peones = cp => (cp / 100).toFixed(1).replace('-0.0', '0.0');
 
@@ -25,7 +25,7 @@ function filasDeErrores(evals){
     if(!mejor || mejor === j.sanEs) return;
     const n = Math.floor(i / 2) + 1;
     filas.push({
-      index: i, no: j.color === 'w' ? String(n) : n + '...', propio: j.color === 'w',
+      index: i, no: j.color === 'w' ? String(n) : n + '...', propio: j.color === partida.color,
       kind: u.tipo, grade: u.grado,
       best: (j.color === 'w' ? n + '. ' : n + '... ') + mejor,
       bestFrom: antes.mejor.slice(0, 2), bestTo: antes.mejor.slice(2, 4),
@@ -60,7 +60,7 @@ async function analizar(){
   app.actualizarErrores(filasDeErrores(evals), 'Análisis de Stockfish listo (profundidad ' + PROFUNDIDAD + ').');
 }
 window.IAJ.analisis = {analizar, filasDeErrores};
-// Después de los errores, las candidatas de la jugada 12 (12. h3) con las respuestas del rival.
-analizar().then(() => window.IAJ.comparar && window.IAJ.comparar.cargar(22))
+// Las alternativas de cada jugada se calculan cuando el usuario pulsa «Comparar con otra jugada».
+analizar()
   .catch(e => { console.error(e); window.IAJ.app.estado('El motor no pudo terminar el análisis.'); });
 })();
