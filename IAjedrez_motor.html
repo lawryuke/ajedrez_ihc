@@ -95,6 +95,19 @@
 .chessboard .piece{font-size:10cqw}
 .flag{font-weight:800;letter-spacing:-.02em}
 .flag.rival{color:#8b98a7}
+/* Panel de revisión de una jugada */
+.rev{margin-top:12px;border:1px solid #dbe7fb;background:#f9fbff;border-radius:12px;padding:13px 14px;font-size:13px;line-height:1.5;color:#2f4058}
+.rev p{margin:0 0 8px}
+.rev-cabeza{display:flex;align-items:center;gap:7px;font-size:15px;margin-bottom:8px}
+.rev-q{font-size:11px;font-weight:800;color:#5a6b82;text-transform:uppercase;letter-spacing:.03em;margin:10px 0 5px!important}
+.rev-frase{font-size:14px;color:#1c2c42}
+.rev-acciones{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 4px}
+.rev-btn{border:1px solid #b9cff3;background:#fff;color:#1d4f9c;border-radius:20px;padding:7px 12px;font-size:12.5px;font-weight:750}
+.rev-btn:hover{background:#eef5ff}
+.rev-btn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.rev-panel{margin-top:8px;padding:10px 11px;background:#fff;border:1px solid #e1e9f5;border-radius:10px}
+.rev-buscaba{margin-top:10px;padding-top:6px;border-top:1px dashed #d6e1f0}
+.rev-pie{display:flex;justify-content:flex-end;margin-top:10px}
 </style>
 <style>
 /* Escritorio: la página ocupa justo la pantalla y cada panel hace scroll por dentro (sin scroll de la página). */
@@ -184,9 +197,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="js/partida.js"></script>
 <script src="js/motor.js"></script>
+<script src="js/explicar.js"></script>
+<script src="js/revisar.js"></script>
 <script src="js/app.js"></script>
 <script src="js/comparar.js"></script>
-<script src="js/explicar.js"></script>
 <script src="js/analisis.js"></script>
 <script src="js/importar.js"></script>
 

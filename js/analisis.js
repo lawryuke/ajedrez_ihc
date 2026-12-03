@@ -29,7 +29,7 @@ function filasDeErrores(evals){
     const n = Math.floor(i / 2) + 1;
     filas.push({
       index: i, no: j.color === 'w' ? String(n) : n + '...', propio: j.color === partida.color,
-      kind: u.tipo, grade: u.grado, pv: despues.pv || [], mate: despues.mate,
+      kind: u.tipo, grade: u.grado, pv: despues.pv || [], mate: despues.mate, cpAntes: antes.cp, cpDespues: despues.cp,
       best: (j.color === 'w' ? n + '. ' : n + '... ') + mejor,
       bestFrom: antes.mejor.slice(0, 2), bestTo: antes.mejor.slice(2, 4),
       perdida: peones(Math.abs(perdida)),

@@ -22,7 +22,8 @@ function seguir(fen, pv, max){
     const fenAntes = t.fen(), [, turno, , , , num] = fenAntes.split(' ');
     const m = t.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q'});
     if(!m) break;
-    jugadas.push({san: (turno === 'w' ? num + '. ' : (jugadas.length ? '' : num + '... ')) + partida.enEspanol(m.san), from: m.from, to: m.to, captura: !!m.captured});
+    jugadas.push({san: (turno === 'w' ? num + '. ' : (jugadas.length ? '' : num + '... ')) + partida.enEspanol(m.san), from: m.from, to: m.to, captura: m.captured || '', fen: t.fen(),
+      numerada: (turno === 'w' ? num + '. ' : num + '... ') + partida.enEspanol(m.san)});
     // Se corta tras unas jugadas, pero no a mitad de un cambio de piezas.
     if(jugadas.length >= max && !m.captured) break;
     if(jugadas.length >= max + 4) break;
@@ -30,10 +31,13 @@ function seguir(fen, pv, max){
   return {jugadas, fen: t.fen(), mate: t.in_checkmate()};
 }
 
-// Datos de un error propio (una fila de analisis.js).
+// Datos de un error (una fila de analisis.js). Se guardan para no recalcular en cada dibujo.
+const memo = new Map();
 function error(fila){
   const j = partida.jugadas[fila.index];
   if(!j || !fila.pv) return null;
+  const clave = fila.index + ':' + fila.pv.join(' ');
+  if(memo.has(clave)) return memo.get(clave);
   const yo = j.color, rival = yo === 'w' ? 'b' : 'w';
   const linea = seguir(j.fenDespues, fila.pv, 4);
   // El material se cuenta desde antes de tu jugada: así entra lo que capturaste con ella.
@@ -48,12 +52,26 @@ function error(fila){
   const neto = (valor(despues[yo]) - valor(despues[rival])) - (valor(antes[yo]) - valor(antes[rival]));
   const siguiente = partida.jugadas[fila.index + 1];
   const respuesta = linea.jugadas[0] || null;
-  return {
+  const ex = {
     jugada: j.etiqueta, mejor: fila.best, linea: linea.jugadas, pierdo, gano, neto,
     mate: fila.mate !== null && fila.mate !== undefined && (yo === 'w' ? fila.mate < 0 : fila.mate > 0) ? Math.abs(fila.mate) : null,
     respuesta, jugoRival: siguiente ? siguiente.etiqueta : null,
     rivalAcerto: !!(siguiente && respuesta && siguiente.from === respuesta.from && siguiente.to === respuesta.to)
   };
+  ex.frase = quePaso(ex, fila.propio);
+  memo.set(clave, ex);
+  return ex;
+}
+
+// «¿Qué pasó?» en una frase: la pieza que queda expuesta, el material que se pierde o el mate.
+const PIEZA = {p:['peón', 'o'], n:['caballo', 'o'], b:['alfil', 'o'], r:['torre', 'a'], q:['dama', 'a'], k:['rey', 'o']};
+function quePaso(ex, propio){
+  const linea = ex.linea.map(x => x.san).join(' '), r = ex.respuesta;
+  const tu = propio ? 'Tu' : 'Su', pierdes = propio ? 'Pierdes' : 'Pierde', permites = propio ? 'Permites' : 'Permite';
+  if(ex.mate) return `${permites} mate en ${ex.mate}: ${linea}.`;
+  if(r && r.captura && ex.neto <= -1){ const [n, g] = PIEZA[r.captura]; return `${tu} ${n} queda expuest${g}: ${r.san} ${g === 'a' ? 'la' : 'lo'} captura.`; }
+  if(ex.neto <= -1) return `${pierdes} ${lista(ex.pierdo)}${ex.gano.length ? ' a cambio de ' + lista(ex.gano) : ''}: ${linea}.`;
+  return `No ${propio ? 'pierdes' : 'pierde'} material, pero la posición empeora. El rival seguiría con ${linea}.`;
 }
 
 // Frase corta con lo que se pierde (para la explicación).
