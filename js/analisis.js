@@ -30,6 +30,7 @@ function filasDeErrores(evals){
     filas.push({
       index: i, no: j.color === 'w' ? String(n) : n + '...', propio: j.color === partida.color,
       kind: u.tipo, grade: u.grado, pv: despues.pv || [], mate: despues.mate, cpAntes: antes.cp, cpDespues: despues.cp,
+      antes: {cp: antes.cp, mate: antes.mate}, despues: {cp: despues.cp, mate: despues.mate}, bestPv: antes.pv || [],
       best: (j.color === 'w' ? n + '. ' : n + '... ') + mejor,
       bestFrom: antes.mejor.slice(0, 2), bestTo: antes.mejor.slice(2, 4),
       perdida: peones(Math.abs(perdida)),
@@ -43,7 +44,7 @@ async function analizar(){
   try{
     const guardado = JSON.parse(localStorage.getItem(clave) || 'null');
     if(guardado && guardado.length === jugadas.length + 1){
-      app.actualizarErrores(filasDeErrores(guardado), 'Stockfish · análisis cargado');
+      app.actualizarErrores(filasDeErrores(guardado), 'Análisis listo', guardado, true);
       return;
     }
   }catch(e){ /* sin almacenamiento: se recalcula */ }
@@ -55,15 +56,14 @@ async function analizar(){
   const fens = [jugadas[0].fenAntes, ...jugadas.map(j => j.fenDespues)];
   const evals = [];
   for(let k = 0; k < fens.length; k++){
-    app.estado(`Analizando con Stockfish… ${k} de ${fens.length - 1}`);
+    app.estado(`Analizando tu partida… ${k} de ${fens.length - 1}`, k / (fens.length - 1));
     evals.push(await motor.evaluar(fens[k], PROFUNDIDAD));
-    if(k % 6 === 0) app.actualizarErrores(filasDeErrores(evals), `Analizando con Stockfish… ${k} de ${fens.length - 1}`);
+    if(k % 6 === 0) app.actualizarErrores(filasDeErrores(evals), null, evals, false);
   }
   try{ localStorage.setItem(clave, JSON.stringify(evals)); }catch(e){}
-  app.actualizarErrores(filasDeErrores(evals), 'Stockfish · análisis listo');
+  app.actualizarErrores(filasDeErrores(evals), 'Análisis listo', evals, true);
 }
 window.IAJ.analisis = {analizar, filasDeErrores};
-// Las alternativas de cada jugada se calculan cuando el usuario pulsa «Comparar con otra jugada».
 analizar()
   .catch(e => { console.error(e); window.IAJ.app.estado('El motor no pudo terminar el análisis.'); });
 })();
