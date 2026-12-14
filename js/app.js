@@ -21,23 +21,29 @@ const J = P.jugadas, YO = P.color, RIVAL = YO === 'w' ? 'b' : 'w';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const INICIO = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const SIMBOLO = {'Imprecisión': '?!', 'Error': '?', 'Error grave': '??'};
+// Nombres sin jerga de ajedrez. En las listas solo hay dos marcas: un punto (error por revisar) y ✓ (revisado).
+const NIVEL = {'Imprecisión': 'Error leve', 'Error': 'Error', 'Error grave': 'Error grave'};
+const marcaError = f => f.propio && g.revisados[f.index] ? '<span class="pto-ok" aria-hidden="true">✓</span>' : `<span class="pto ${CLASE[f.kind]}" aria-hidden="true"></span>`;
 const CLASE = {'Imprecisión': 'impre', 'Error': 'error', 'Error grave': 'grave'};
 const PROPOSITOS = [{id: 'atacar', txt: 'Atacar'}, {id: 'defender', txt: 'Defender mis piezas'}, {id: 'mejorar', txt: 'Mejorar una pieza'}, {id: 'nada', txt: 'No lo sé'}];
 const ESPERAS = [{id: 'material', txt: 'Ganar material'}, {id: 'jaque', txt: 'Dar jaque o mate'}, {id: 'doble', txt: 'Atacar dos piezas a la vez'}, {id: 'salvo', txt: 'Que mis piezas queden a salvo'}];
 const PASOS = [{id: 'que', txt: '¿Qué pasó?'}, {id: 'mejor', txt: '¿Qué debí jugar?'}, {id: 'comparar', txt: 'Comparar'}, {id: 'sigue', txt: 'Cómo sigue'}];
+// «¿Qué debí jugar?» y «Comparar» son preguntas sobre tus jugadas; en las del rival solo importa qué pasó y cómo sigue.
+const pasosDe = i => i >= 0 && J[i].color !== YO ? PASOS.filter(p => p.id === 'que' || p.id === 'sigue') : PASOS;
 const COLOR = c => c === 'w' ? 'blancas' : 'negras';
 
 // ---------- Memoria de la revisión (se conserva al recargar) ----------
 const CLAVE = 'iaj-revision-v1-' + P.id;
 let g = {};
-try{ g = JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; }catch(e){ g = {}; }
-for(const k of ['revisados', 'revelado', 'proposito', 'hilos', 'intentos']) g[k] = g[k] || {};
-const guardar = () => { try{ localStorage.setItem(CLAVE, JSON.stringify(g)); }catch(e){} };
+if(!P.medicion) try{ g = JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; }catch(e){ g = {}; }
+const completar = () => { for(const k of ['revisados', 'revelado', 'proposito', 'hilos', 'intentos']) g[k] = g[k] || {}; };
+completar();
+// En una prueba con usuarios no se guarda: cada persona empieza con la revisión vacía.
+const guardar = () => { if(P.medicion) return; try{ localStorage.setItem(CLAVE, JSON.stringify(g)); }catch(e){} };
 
 const S = {
   sel: -1, paso: 'que', vista: null, pick: null,
-  filas: [], evals: [], listo: false, progreso: 0, estado: 'Preparando Stockfish…',
+  filas: [], evals: [], listo: false, progreso: 0, estado: 'Preparando el análisis…',
   verRival: false, comp: 'tuya', flechasQue: {amenaza: true, real: true}, tocado: false, cand: {},
   msgExp: '', ultimoScroll: null, menu: null
 };
@@ -57,8 +63,12 @@ const misErrores = () => S.filas.filter(f => f.propio);
 const turnoDe = fen => fen.split(' ')[1];
 const uciJ = j => j.from + j.to + (j.san.includes('=') ? j.san.split('=')[1][0].toLowerCase() : '');
 const verd = ev => X.veredicto(ev, YO);
-const chip = v => `<span class="ev ev-${v.cls}" title="Evaluación de Stockfish: ${esc(v.num)} (desde tu lado)">${esc(v.txt)}</span>`;
-const etq = (fen, uci) => C.prefijo(fen) + (P.uciAEspanol(fen, uci) || uci);
+// Cómo está la partida, dicho en una frase («vas perdiendo», «ibas perdiendo»).
+const como = (ev, pasado) => `<b>${esc(X.frase(ev, YO, pasado))}</b>`;
+const chip = v => `<span class="ev ev-${v.cls}" title="Evaluación: ${esc(v.num)} (desde tu lado)">${esc(v.txt)}</span>`;
+const etq = (fen, uci) => { const r = C.jugar(fen, uci); return r ? P.enPalabras(r.m) : uci; };
+const fig = corta => { const [p, ...r] = corta.split(' '); return `<span class="fig" aria-hidden="true">${p}</span>${esc(r.join(' '))}`; };
+const may = s => s.charAt(0).toUpperCase() + s.slice(1);
 function datos(i){
   const j = J[i], antes = S.evals[i] || null, despues = S.evals[i + 1] || null;
   const mejorUci = antes && antes.mejor ? antes.mejor : null;
@@ -68,7 +78,7 @@ function movDe(fen, uci, autor){
   const r = C.jugar(fen, uci);
   if(!r) return null;
   const san = P.enEspanol(r.m.san);
-  return {from: r.m.from, to: r.m.to, color: r.m.color, san, etiqueta: C.prefijo(fen) + san, fen: r.fen, fenAntes: fen, uci, autor, captura: r.m.captured || ''};
+  return {from: r.m.from, to: r.m.to, color: r.m.color, san, etiqueta: P.enPalabras(r.m), corta: P.enFigura(r.m), fen: r.fen, fenAntes: fen, uci, autor, captura: r.m.captured || ''};
 }
 function vistaLinea(tipo, titulo, fen0, pv, max, paso){
   const l = X.seguir(fen0, pv, max);
@@ -80,18 +90,34 @@ const nombreYo = YO === 'w' ? P.blancas : P.negras, nombreRival = YO === 'w' ? P
 // ---------- Leer jugadas escritas (español o inglés) ----------
 const ES = {R: 'K', D: 'Q', T: 'R', A: 'B', C: 'N'};
 const RE_SAN = /^([RDTACKQBN]?[a-h]?[1-8]?x?[a-h][1-8](=?[RDTACQBN])?|[O0]-[O0](-[O0])?)[+#]?$/;
+// «dama a h4», «caballo de b1 a d2», «alfil toma c6» → Dh4, Cb1d2, Ac6: se escribe como se lee en pantalla.
+const LETRA = {rey: 'R', dama: 'D', reina: 'D', torre: 'T', alfil: 'A', caballo: 'C'};
+const aNotacion = texto => String(texto)
+  .replace(/enroque (largo|corto)/gi, (_, t) => /largo/i.test(t) ? 'O-O-O' : 'O-O')
+  .replace(/\b(rey|dama|reina|torre|alfil|caballo|pe[oó]n)(?: de ([a-h][1-8]))?(?: (?:va |captura |toma |come ))?(?: ?(?:a|en|por))? ?([a-h][1-8])\b(?: y corona (dama|torre|alfil|caballo))?/gi,
+    (_, p, de, a, cor) => (LETRA[p.toLowerCase()] || '') + (de || '').toLowerCase() + a.toLowerCase() + (cor ? '=' + LETRA[cor.toLowerCase()] : ''));
 function tokens(texto){
-  return String(texto).replace(/[¿?¡!,;()"«»]/g, ' ').split(/\s+/)
+  return aNotacion(texto).replace(/[¿?¡!,;()"«»]/g, ' ').split(/\s+/)
     .map(t => t.replace(/^\d+\s*(\.{1,3}|…)/, '').replace(/[.…]+$/, '').replace(/^x(?=[a-h])/, ''))
     .filter(t => RE_SAN.test(t));
 }
 const aIngles = t => t.replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O').replace(/^[RDTAC](?=[a-h1-8x])/, c => ES[c]).replace(/=([DTAC])/, (_, c) => '=' + ES[c]);
+// Sin la «x» de captura o con la casilla de salida de más: vale si solo una pieza puede hacerla.
+function jugadaSuelta(t, tok){
+  const p = tok.match(/^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([QRBN]))?/);
+  if(!p) return null;
+  const l = t.moves({verbose: true}).filter(m => m.piece === (p[1] || 'p').toLowerCase() && m.to === p[4]
+    && (!p[2] || m.from[0] === p[2]) && (!p[3] || m.from[1] === p[3]) && (!m.promotion || m.promotion === (p[5] || 'q').toLowerCase()));
+  return l.length === 1 ? t.move({from: l[0].from, to: l[0].to, promotion: l[0].promotion}) : null;
+}
+const esJugada = (tok, j) => { const r = leerJugadas(tok, j.fenAntes); return r.ok.length > 0 && r.ok[0].slice(0, 4) === j.from + j.to; };
 function leerJugadas(texto, fen){
   const t = new Chess(fen), ok = [];
   let fallo = null;
   for(const tok of tokens(texto)){
     let m = t.move(aIngles(tok), {sloppy: true});
     if(!m && /^[KQRBN]/.test(tok)) m = t.move(tok, {sloppy: true});
+    if(!m) m = jugadaSuelta(t, aIngles(tok));
     if(!m){ fallo = tok; break; }
     ok.push(m.from + m.to + (m.promotion || ''));
   }
@@ -117,7 +143,7 @@ function prepararPaso(){
   else if(S.paso === 'comparar'){ cargarCandidatas(S.sel); mostrarComparacion(S.comp); }
   else if(S.paso === 'sigue'){
     const pv = d.despues ? d.despues.pv : [];
-    S.vista = pv && pv.length ? vistaLinea('linea', 'Cómo seguiría según Stockfish', d.j.fenDespues, pv, 8, 1) : null;
+    S.vista = pv && pv.length ? vistaLinea('linea', 'Cómo podría seguir la partida', d.j.fenDespues, pv, 8, 1) : null;
   }
 }
 function cargarCandidatas(i){
@@ -129,7 +155,7 @@ function opcionesComparar(i){
   const d = datos(i), out = [];
   out.push({key: 'tuya', tag: d.propio ? 'Tu jugada' : 'Jugada del rival', uci: uciJ(d.j), ev: d.despues, respuestaUci: d.despues && d.despues.pv ? d.despues.pv[0] : null, autor: 'partida'});
   const cand = S.cand[i];
-  if(Array.isArray(cand)) cand.forEach((c, k) => out.push({key: 'c' + k, tag: k === 0 && !d.esMejor ? 'Mejor según Stockfish' : 'Alternativa', uci: c.uci, ev: c.ev, respuestaUci: c.pv && c.pv[1], autor: 'motor', mejor: k === 0 && !d.esMejor}));
+  if(Array.isArray(cand)) cand.forEach((c, k) => out.push({key: 'c' + k, tag: k === 0 && !d.esMejor ? 'Mejor jugada' : 'Alternativa', uci: c.uci, ev: c.ev, respuestaUci: c.pv && c.pv[1], autor: 'motor', mejor: k === 0 && !d.esMejor}));
   (g.intentos[i] || []).forEach(u => {
     if(out.some(o => o.uci.slice(0, 4) === u.slice(0, 4))){ const o = out.find(o => o.uci.slice(0, 4) === u.slice(0, 4)); o.tuIdea = true; return; }
     const m = movDe(d.j.fenAntes, u);
@@ -148,7 +174,7 @@ function mostrarComparacion(key){
   if(!m){ S.vista = null; return; }
   const jug = [m];
   if(o.respuestaUci){ const r = movDe(m.fen, o.respuestaUci, 'motor'); if(r) jug.push(r); }
-  const titulo = o.key === 'tuya' ? (d.propio ? 'Tu jugada ' : 'La jugada ') + m.etiqueta + ' y la respuesta del rival' : o.tag + ': ' + m.etiqueta + ' en lugar de ' + d.j.etiqueta;
+  const titulo = o.key === 'tuya' ? may(m.etiqueta) + ' y la respuesta del rival' : o.tag + ': ' + m.etiqueta + ' en lugar de ' + d.j.etiqueta;
   S.vista = {tipo: 'comparar', titulo, fen0: d.j.fenAntes, jugadas: jug, paso: 1, editable: false, clave: o.key};
 }
 // Muestra en «Comparar» la opción de una jugada concreta (puede coincidir con una candidata del motor).
@@ -160,7 +186,7 @@ function tipoFlecha(v, m){
   if(m.autor === 'partida') return 'jugada';
   if(m.color === YO){
     if(m.autor === 'tu') return 'tuya';
-    return v.tipo === 'linea' ? 'jugada' : 'mejor';
+    return 'mejor';
   }
   return v.tipo === 'linea' ? 'amenaza' : 'respuesta';
 }
@@ -169,8 +195,8 @@ function flechas(){
   if(S.vista){
     const v = S.vista, k = v.paso;
     if(k > 0){ const m = v.jugadas[k - 1]; out.push({from: m.from, to: m.to, tipo: tipoFlecha(v, m)}); }
-    if(v.tipo === 'comparar' && k === 1 && v.jugadas[1]) out.push({from: v.jugadas[1].from, to: v.jugadas[1].to, tipo: 'respuesta', tenue: true, fina: true});
-    if(v.editable && k === v.jugadas.length && k > 0){
+    if((v.tipo === 'comparar' || v.tipo === 'intento') && k === 1 && v.jugadas[1]) out.push({from: v.jugadas[1].from, to: v.jugadas[1].to, tipo: 'respuesta', tenue: true, fina: true});
+    if(v.editable && k === v.jugadas.length && k > 0 && v.jugadas[k - 1].autor === 'tu'){
       const e = EVS.get(fenActual());
       if(e && e.mejor) out.push({from: e.mejor.slice(0, 2), to: e.mejor.slice(2, 4), tipo: turnoDe(fenActual()) === YO ? 'mejor' : 'respuesta', tenue: true, fina: true});
     }
@@ -182,8 +208,8 @@ function flechas(){
   const f = fila(S.sel);
   if(f && S.paso === 'que'){
     const ex = X.error(f);
-    if(ex && ex.respuesta && S.flechasQue.amenaza) out.push({from: ex.respuesta.from, to: ex.respuesta.to, tipo: 'amenaza'});
-    if(ex && ex.real && !ex.rivalAcerto && S.flechasQue.real) out.push({from: ex.real.from, to: ex.real.to, tipo: 'real'});
+    if(ex && ex.respuesta && S.flechasQue.amenaza) out.push({from: ex.respuesta.from, to: ex.respuesta.to, tipo: f.propio ? 'amenaza' : 'podias'});
+    if(ex && ex.real && !ex.rivalAcerto && S.flechasQue.real) out.push({from: ex.real.from, to: ex.real.to, tipo: f.propio ? 'real' : 'jugaste'});
   }
   return out;
 }
@@ -201,6 +227,7 @@ function seleccionar(i){
   render();
 }
 function irPaso(p){
+  if(!pasosDe(S.sel).some(x => x.id === p)) p = 'que';
   if(S.sel < 0) return;
   S.paso = p;
   if(p === 'comparar' && fila(S.sel)){ g.revisados[S.sel] = true; guardar(); }
@@ -226,7 +253,7 @@ function errorRelativo(d){
   let k;
   if(pos < 0) k = d > 0 ? l.findIndex(f => f.index > S.sel) : l.map(f => f.index < S.sel).lastIndexOf(true);
   else k = pos + d;
-  if(k < 0 || k >= l.length) return;
+  if(k < 0 || k >= l.length){ render(); return; }
   seleccionar(l[k].index);
 }
 // El jugador mueve una pieza en el tablero.
@@ -266,8 +293,12 @@ function clicTablero(sq, teclado){
     if(mv){ jugarUsuario(mv.from + mv.to + (mv.promotion ? 'q' : '')); if(teclado) tablero.enfocar(sq); return; }
   }
   const p = t.get(sq);
+  const fueraDeTurno = p && p.color === YO && t.turn() === RIVAL && !S.pick;
   S.pick = p && p.color === t.turn() && S.pick !== sq ? sq : null;
-  dibujarTablero();
+  if(fueraDeTurno){
+    S.msgExp = {info: 'Aquí le toca al rival. ' + (S.vista ? 'Mueve una de sus piezas.' : 'Para mover las tuyas, entra a «¿Qué debí jugar?».')};
+    render();
+  } else dibujarTablero();
   if(teclado) tablero.enfocar(sq);
 }
 function reproducir(texto){
@@ -275,15 +306,15 @@ function reproducir(texto){
   let r = leerJugadas(texto, fenBase), base = fenBase;
   // Si no encaja en la posición del tablero, se prueba desde antes de la jugada elegida.
   if(!r.ok.length && S.sel >= 0){ const r2 = leerJugadas(texto, J[S.sel].fenAntes); if(r2.ok.length){ r = r2; base = J[S.sel].fenAntes; } }
-  if(!r.n){ S.msgExp = 'No reconocí jugadas. Escríbelas como Cf3, exd5, Dxb7+ u O-O (también en inglés: Nf3, Qxb7+).'; render(); return false; }
-  if(!r.ok.length){ S.msgExp = `«${r.fallo}» no es una jugada legal en esta posición. Le toca a las ${COLOR(turnoDe(fenBase))}.`; render(); return false; }
+  if(!r.n){ S.msgExp = 'No reconocí la jugada. Escríbela así: caballo a f3.'; render(); return false; }
+  if(!r.ok.length){ S.msgExp = `Esa jugada no es legal en esta posición. Le toca a las ${COLOR(turnoDe(fenBase))}.`; render(); return false; }
   const movs = [];
   let fen = base;
   for(const u of r.ok){ const m = movDe(fen, u, 'tu'); movs.push(m); fen = m.fen; }
   const v = S.vista;
   if(v && v.editable && base === fenBase && v.tipo === 'explorar'){ v.jugadas = v.jugadas.slice(0, v.paso).concat(movs); v.paso = v.jugadas.length; }
-  else S.vista = {tipo: 'explorar', titulo: 'Probando ' + movs.map(m => m.san).join(' '), fen0: base, jugadas: movs, paso: 1, editable: true, esperado: null};
-  S.msgExp = r.fallo ? `Reproduje ${r.ok.length} jugada(s). «${r.fallo}» no es legal después de eso.` : '';
+  else S.vista = {tipo: 'explorar', titulo: 'Probando ' + (movs.length > 1 ? movs.length + ' jugadas' : movs[0].etiqueta), fen0: base, jugadas: movs, paso: 1, editable: true, esperado: null};
+  S.msgExp = r.fallo ? `Reproduje ${r.ok.length} jugada(s). La siguiente no es legal.` : '';
   movs.forEach(m => pedirEval(m.fen));
   render();
   return true;
@@ -318,7 +349,7 @@ function comprobar(id, v){
   if(id === 'salvo'){
     const p = X.enPeligro(fen, YO);
     if(!p.length) return {ok: true, txt: 'Sí: ninguna de tus piezas queda atacada sin defensa.'};
-    return {ok: false, txt: `No: ${p.map(x => 'tu ' + X.PIEZA[x.tipo] + ' de ' + x.sq).join(', ')} queda${p.length > 1 ? 'n' : ''} en peligro (la ataca el ${X.PIEZA[p[0].por.tipo]} de ${p[0].por.sq}).`};
+    return {ok: false, txt: `No: ${p.map(x => 'tu ' + X.PIEZA[x.tipo] + ' de ' + x.sq).join(', ')} queda${p.length > 1 ? 'n' : ''} en peligro (por ${X.el(p[0].por.tipo)} de ${p[0].por.sq}).`};
   }
   return {ok: null, txt: ''};
 }
@@ -336,7 +367,10 @@ function dibujarTablero(){
     destinos: S.pick ? t.moves({square: S.pick, verbose: true}).map(m => m.to) : [],
     jaque: t.in_check() ? t.turn() : null, turno: t.turn()
   });
-  $('leyenda').innerHTML = T.leyenda(fl.map(f => f.tipo));
+  // Un aviso ocupa el sitio de la leyenda: queda pegado al tablero y no cambia su tamaño.
+  const info = S.msgExp && S.msgExp.info;      // {info: texto} es una indicación; un texto solo es un error
+  $('leyenda').innerHTML = info ? `<p class="exp-msg info" role="status">${esc(info)}</p>`
+    : S.msgExp ? `<p class="exp-msg" role="alert">${esc(S.msgExp)}</p>` : T.leyenda(fl.map(f => f.tipo));
   $('j-arriba').classList.toggle('turno', turnoDe(fen) === RIVAL);
   $('j-abajo').classList.toggle('turno', turnoDe(fen) === YO);
 }
@@ -344,66 +378,56 @@ function dibujarTablero(){
 function htmlModo(){
   if(!S.vista){
     const donde = S.sel < 0 ? 'Posición inicial' : 'Después de ' + J[S.sel].etiqueta;
-    return `<div class="modo modo-partida"><span class="modo-punto" aria-hidden="true"></span><span><b>Tu partida</b> · ${esc(donde)}</span><span class="modo-hint">Mueve una pieza para probar una idea</span></div>`;
+    return `<div class="modo modo-partida"><span class="modo-ic" aria-hidden="true">♟&#xFE0E;</span><span class="modo-txt"><b>Tu partida</b><small>${esc(donde)}</small></span></div>`;
   }
   const v = S.vista;
   const ic = {linea: '↪', mejor: '★', comparar: '⇄', intento: '?', explorar: '✎'}[v.tipo] || '↪';
-  return `<div class="modo modo-vista modo-${v.tipo}"><span class="modo-ic" aria-hidden="true">${ic}</span><span class="modo-txt"><b>${esc(v.titulo)}</b><small>Línea aparte: tu partida no cambia</small></span><button type="button" class="btn-volver" data-acc="salir">← Volver a la partida <kbd>Esc</kbd></button></div>`;
+  const r = v.tipo === 'explorar' && v.esperado ? comprobar(v.esperado, v) : null;
+  // Mientras busca su jugada no se adelanta cómo está la posición.
+  const ev = v.tipo === 'intento' && !v.paso ? null : evalDe(fenActual());
+  const sub = r && r.txt ? `<small class="comp ${r.ok === true ? 'ok' : r.ok === false ? 'no' : ''}" role="status">${r.ok === true ? '✓ ' : r.ok === false ? '✗ ' : ''}${esc(r.txt)}</small>`
+    : `<small>${v.tipo === 'explorar' && sugerida(fenActual(), ev) || 'Línea aparte: tu partida no cambia'}</small>`;
+  const est = ev ? chip(verd(ev)) : ev === undefined ? '<span class="spin" role="img" aria-label="Evaluando la posición"></span>' : '';
+  return `<div class="modo modo-vista modo-${v.tipo}"><span class="modo-ic" aria-hidden="true">${ic}</span><span class="modo-txt"><span class="modo-t"><b>${esc(v.titulo)}</b>${est}</span>${sub}</span><button type="button" class="btn-volver" data-acc="salir">← Volver a la partida <kbd>Esc</kbd></button></div>`;
 }
 
 function htmlNav(){
   if(S.vista){
     const v = S.vista, k = v.paso;
-    return `<button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Paso anterior" ${k ? '' : 'disabled'}>‹</button>
-      <div class="nav-txt"><b>${k ? esc(v.jugadas[k - 1].etiqueta) : 'Antes de la línea'}</b><small>Paso ${k} de ${v.jugadas.length}</small></div>
+    const meta = v.tipo === 'explorar' ? `<label class="meta"><span>¿Qué esperas conseguir?</span><select id="meta"><option value="">Elegir…</option>${ESPERAS.map(e => `<option value="${e.id}" ${v.esperado === e.id ? 'selected' : ''}>${e.txt}</option>`).join('')}</select></label>` : '';
+    const deshacer = v.tipo === 'explorar' ? `<button type="button" class="btn-sec deshacer" data-acc="deshacer" ${k ? '' : 'disabled'}>↶ Deshacer</button>` : '';
+    return deshacer + meta + `<button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Paso anterior" ${k ? '' : 'disabled'}>‹</button>
+      <div class="nav-txt"><b>${k ? esc(may(v.jugadas[k - 1].etiqueta)) : 'Antes de mover'}</b><small>${v.jugadas.length ? `Paso ${k} de ${v.jugadas.length}` : 'Mueve una pieza'}</small></div>
       <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Paso siguiente" ${k < v.jugadas.length ? '' : 'disabled'}>›</button>`;
   }
   return `<button type="button" class="nav-b chico" data-acc="ir" data-arg="-1" aria-label="Ir al inicio" ${S.sel < 0 ? 'disabled' : ''}>«</button>
     <button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Jugada anterior" ${S.sel < 0 ? 'disabled' : ''}>‹</button>
-    <div class="nav-txt"><b>${S.sel < 0 ? 'Inicio' : esc(J[S.sel].etiqueta)}</b><small>${S.sel < 0 ? 'Antes de la primera jugada' : 'Jugada ' + (S.sel + 1) + ' de ' + J.length}</small></div>
+    <div class="nav-txt"><b>${S.sel < 0 ? 'Inicio' : esc(may(J[S.sel].etiqueta))}</b><small>${S.sel < 0 ? 'Antes de la primera jugada' : `Jugada ${J[S.sel].numero} de ${J[J.length - 1].numero} · ${J[S.sel].color === YO ? 'tuya' : 'del rival'}`}</small></div>
     <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Jugada siguiente" ${S.sel >= J.length - 1 ? 'disabled' : ''}>›</button>
     <button type="button" class="nav-b chico" data-acc="ir" data-arg="${J.length - 1}" aria-label="Ir al final" ${S.sel >= J.length - 1 ? 'disabled' : ''}>»</button>`;
 }
 
-function lineaEval(fen, editable){
-  const e = EVS.get(fen);
+// Evaluación de una posición; undefined mientras Stockfish la calcula.
+function evalDe(fen){
   if(!EVS.has(fen)) pedirEval(fen);
-  if(!e) return `<span class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish está evaluando esta posición…${S.listo ? '' : ' (primero termina de analizar tu partida)'}</span>`;
-  if(e.fin === 'mate') return `${chip(verd(e))}`;
-  if(e.fin === 'tablas') return `${chip(verd(e))} <span>No quedan jugadas: tablas.</span>`;
-  const turno = turnoDe(fen), sug = e.mejor ? etq(fen, e.mejor) : '';
-  const quien = turno === YO ? 'Tu mejor jugada aquí' : 'El rival respondería';
-  return `<span>Posición: ${chip(verd(e))}</span>${sug ? `<span class="exp-sug">${quien}: <b>${esc(sug)}</b>${editable ? ` <button type="button" class="mini" data-acc="jugar-sug" data-arg="${e.mejor}">Jugarla</button>` : ''}</span>` : ''}`;
+  return EVS.get(fen) || undefined;
 }
-
-function htmlExplorar(){
-  const v = S.vista;
-  $('exp-etq').textContent = v && v.editable ? 'Agregar jugadas escritas' : '¿Tienes una idea? Mueve una pieza o escribe jugadas';
-  const msg = S.msgExp ? `<p class="exp-msg" role="alert">${esc(S.msgExp)}</p>` : '';
-  if(!v) return msg;
-  const chips = `<div class="exp-pasos" aria-label="Jugadas de la línea"><button type="button" class="pchip ${v.paso === 0 ? 'on' : ''}" data-acc="linpaso" data-arg="0">Inicio</button>${v.jugadas.map((m, k) => `<button type="button" class="pchip ${m.color === YO ? 'yo' : 'riv'} ${v.paso === k + 1 ? 'on' : ''}" data-acc="linpaso" data-arg="${k + 1}" title="${m.color === YO ? 'Tu jugada' : 'Jugada del rival'}">${esc(m.etiqueta)}</button>`).join('')}</div>`;
-  const ev = `<div class="exp-eval">${lineaEval(fenActual(), v.editable)}</div>`;
-  const acc = v.editable && v.tipo !== 'intento' ? `<div class="exp-acc"><button type="button" class="mini" data-acc="deshacer" ${v.paso ? '' : 'disabled'}>↶ Deshacer</button><span class="exp-ayuda">Mueve cualquier pieza: le toca a las ${COLOR(turnoDe(fenActual()))}.</span></div>` : '';
-  let espera = '';
-  if(v.tipo === 'explorar'){
-    const r = v.esperado ? comprobar(v.esperado, v) : null;
-    espera = `<div class="exp-espera"><span class="exp-q">¿Qué esperas conseguir?</span><div class="seg">${ESPERAS.map(e => `<button type="button" class="segb" data-acc="esperar" data-arg="${e.id}" aria-pressed="${v.esperado === e.id}">${e.txt}</button>`).join('')}</div>
-      ${r && r.txt ? `<p class="comp ${r.ok === true ? 'ok' : r.ok === false ? 'no' : ''}">${r.ok === true ? '✓ ' : r.ok === false ? '✗ ' : ''}${esc(r.txt)}</p>` : ''}</div>`;
-  }
-  return chips + ev + acc + espera + msg;
+function sugerida(fen, e){
+  if(!e || e.fin || !e.mejor) return '';
+  return `${turnoDe(fen) === YO ? 'Tu mejor jugada aquí' : 'El rival respondería'}: <b>${esc(etq(fen, e.mejor))}</b> <button type="button" class="mini" data-acc="jugar-sug" data-arg="${e.mejor}">Jugarla</button>`;
 }
 
 // Gráfico de la partida: probabilidad de ganar desde tu lado, con los errores marcados (resumen primero).
 function htmlGrafica(){
   const n = J.length, ev = S.evals;
-  if(!ev.length) return `<div class="graf vacia"><span class="spin" aria-hidden="true"></span> Se dibuja mientras Stockfish analiza…</div>`;
+  if(!ev.length) return `<div class="graf vacia"><span class="spin" aria-hidden="true"></span> Se dibuja mientras se analiza la partida…</div>`;
   const wp = e => { const p = Math.max(-1000, Math.min(1000, X.puntos(e, YO))); return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * p)) - 1); };
   const pts = ev.map((e, k) => [k / n * 100, 100 - wp(e)]);
   const linea = pts.map(p => p.map(x => x.toFixed(2)).join(',')).join(' ');
   const area = `0,50 ${linea} ${pts[pts.length - 1][0].toFixed(2)},50`;
   const marcas = listaErrores().filter(f => ev[f.index + 1]).map(f => {
     const [x, y] = pts[f.index + 1];
-    return `<button type="button" class="gm ${CLASE[f.kind]} ${f.propio ? '' : 'rival'} ${S.sel === f.index ? 'on' : ''}" style="left:${x}%;top:${y}%" data-acc="ir" data-arg="${f.index}" aria-label="${esc(J[f.index].etiqueta)}: ${f.kind}${f.propio ? '' : ' del rival'}" title="${esc(J[f.index].etiqueta)} · ${f.kind}"></button>`;
+    return `<button type="button" class="gm ${CLASE[f.kind]} ${f.propio ? '' : 'rival'} ${S.sel === f.index ? 'on' : ''}" style="left:${x}%;top:${y}%" data-acc="ir" data-arg="${f.index}" aria-label="${esc(J[f.index].etiqueta)}: ${NIVEL[f.kind]}${f.propio ? '' : ' del rival'}" title="${esc(may(J[f.index].etiqueta))} · ${NIVEL[f.kind]}"></button>`;
   }).join('');
   const selX = S.sel >= 0 ? (S.sel + 1) / n * 100 : 0;
   return `<div class="graf" id="graf-area">
@@ -425,7 +449,7 @@ function htmlLista(){
       const j = J[i];
       if(!j) return '<span></span>';
       const f = fila(i), ver = f && (f.propio || S.verRival);
-      return `<button type="button" class="jug ${j.color === YO ? 'mia' : ''} ${S.sel === i ? 'on' : ''} ${ver ? 'm-' + CLASE[f.kind] : ''}" data-acc="ir" data-arg="${i}" ${S.sel === i ? 'aria-current="true"' : ''}>${esc(j.sanEs)}${ver ? `<span class="simj">${SIMBOLO[f.kind]}</span>` : ''}${ver && f.propio && g.revisados[i] ? '<span class="rev-ok" title="Revisado">✓</span>' : ''}</button>`;
+      return `<button type="button" class="jug ${j.color === YO ? 'mia' : ''} ${S.sel === i ? 'on' : ''} ${ver ? 'm-' + CLASE[f.kind] : ''}" data-acc="ir" data-arg="${i}" ${S.sel === i ? 'aria-current="true"' : ''} title="${esc(may(j.etiqueta))}${ver ? ' · ' + NIVEL[f.kind] : ''}${ver && f.propio && g.revisados[i] ? ' · revisado' : ''}" aria-label="${esc(j.etiqueta)}${ver ? ', ' + NIVEL[f.kind] : ''}${ver && f.propio && g.revisados[i] ? ', revisado' : ''}">${fig(j.corta)}${ver ? marcaError(f) : ''}</button>`;
     };
     h += `<div class="fila-j"><span class="num">${n / 2 + 1}</span>${celda(n)}${celda(n + 1)}</div>`;
   }
@@ -439,9 +463,9 @@ function htmlErrores(){
   let cabeza;
   if(!S.listo && !S.filas.length) cabeza = `<div class="err-cab"><h2>Tus errores</h2><span class="err-n"><span class="spin" aria-hidden="true"></span>${esc(S.estado)}</span></div><div class="barra"><i style="width:${Math.round(S.progreso * 100)}%"></i></div>`;
   else cabeza = `<div class="err-cab"><h2>Tus errores</h2><span class="err-n">${S.listo ? `Revisaste <b>${rev} de ${mios.length}</b>` : esc(S.estado)}</span></div><div class="barra ${S.listo ? 'ok' : ''}"><i style="width:${S.listo ? pct : Math.round(S.progreso * 100)}%"></i></div>`;
-  if(S.listo && !mios.length) return cabeza + `<p class="err-vacio">✓ Stockfish no encontró errores tuyos en esta partida.</p>`;
-  const chips = l.map(f => `<button type="button" class="echip ${CLASE[f.kind]} ${f.propio ? '' : 'rival'} ${S.sel === f.index ? 'on' : ''}" data-acc="ir" data-arg="${f.index}" aria-label="${esc(J[f.index].etiqueta)}, ${f.kind}${f.propio ? '' : ' del rival'}${g.revisados[f.index] ? ', revisado' : ''}">
-      <span class="sim">${SIMBOLO[f.kind]}</span>${esc(J[f.index].etiqueta)}${f.propio && g.revisados[f.index] ? '<span class="ok" aria-hidden="true">✓</span>' : ''}</button>`).join('');
+  if(S.listo && !mios.length) return cabeza + `<p class="err-vacio">✓ No se encontraron errores tuyos en esta partida.</p>`;
+  const chips = l.map(f => `<button type="button" class="echip ${CLASE[f.kind]} ${f.propio ? '' : 'rival'} ${S.sel === f.index ? 'on' : ''}" data-acc="ir" data-arg="${f.index}" title="${esc(may(J[f.index].etiqueta))} · ${NIVEL[f.kind]}" aria-label="${esc(J[f.index].etiqueta)}, ${NIVEL[f.kind]}${f.propio ? '' : ' del rival'}${g.revisados[f.index] ? ', revisado' : ''}">
+      ${marcaError(f)}${fig(J[f.index].corta)}</button>`).join('');
   return cabeza + `<div class="echips">${chips}</div>`;
 }
 
@@ -451,11 +475,11 @@ function htmlBienvenida(){
   const peor = mios.slice().sort((a, b) => X.puntos(b.antes, YO) - X.puntos(b.despues, YO) - (X.puntos(a.antes, YO) - X.puntos(a.despues, YO)))[0];
   return `<div class="bienv">
     <h3>¿Qué quieres revisar de esta partida?</h3>
-    <p>Stockfish revisa cada jugada en tu navegador y IAjedrez te lo explica con palabras y flechas, sin que tengas que leer notación.</p>
+    <p>IAjedrez revisa cada jugada y te la explica con palabras y flechas.</p>
     <ol class="tareas">
       <li><b>Ver si una jugada fue un error.</b> Elige un error de arriba o una jugada de la lista.</li>
       <li><b>Compararla con otra.</b> Dentro de cada error: «¿Qué debí jugar?» y «Comparar».</li>
-      <li><b>Probar una idea.</b> Mueve cualquier pieza en el tablero o escribe jugadas debajo de él.</li>
+      <li><b>Probar una idea.</b> Mueve cualquier pieza en el tablero.</li>
     </ol>
     ${peor ? `<button type="button" class="btn-prim" data-acc="ir" data-arg="${peor.index}">Empezar por el error que más te costó: ${esc(J[peor.index].etiqueta)}</button>`
       : S.listo ? '' : '<p class="nota"><span class="spin" aria-hidden="true"></span> Mientras tanto puedes recorrer la partida con ‹ › o con las flechas del teclado.</p>'}
@@ -465,41 +489,52 @@ function htmlBienvenida(){
 function htmlMotivos(ms){
   if(!ms.length) return '';
   const ic = {mal: '⚠', bien: '✓', neutro: '•'};
-  return `<ul class="motivos">${ms.map(m => `<li class="mo-${m.tipo}"><span class="mo-ic" aria-hidden="true">${ic[m.tipo]}</span>${esc(m.txt)}</li>`).join('')}</ul>`;
+  return `<ul class="motivos">${ms.map(m => `<li class="mo-${m.tipo}"><span class="mo-ic" aria-hidden="true">${ic[m.tipo]}</span><span>${conCasillas(m.txt)}</span></li>`).join('')}</ul>`;
+}
+// «el peón de h2» → al pasar el ratón por la frase, esas casillas se marcan en el tablero.
+function conCasillas(txt){
+  return esc(txt).replace(/(peón|caballo|alfil|torre|dama|rey) de ([a-h][1-8])/g, '<span class="cas" data-cas="$2">$&</span>');
+}
+function senalar(destino){
+  const una = destino && destino.closest && destino.closest('.cas');
+  const li = destino && destino.closest && destino.closest('.motivos li');
+  const cas = una ? [una] : li ? [...li.querySelectorAll('.cas')] : [];
+  document.querySelectorAll('#tablero .senalada').forEach(b => b.classList.remove('senalada'));
+  cas.forEach(x => { const b = document.querySelector(`#tablero [data-sq="${x.dataset.cas}"]`); if(b) b.classList.add('senalada'); });
 }
 
 function htmlComoLoSabe(d, ex){
   const l = ex ? ex.linea : [];
   return `<details class="como"><summary>¿Cómo lo sabe IAjedrez?</summary><ol>
-    <li>Stockfish evaluó la posición antes de ${esc(d.j.etiqueta)}: ${chip(verd(d.antes))} <span class="num">${esc(verd(d.antes).num)}</span></li>
+    <li>Stockfish, un programa de ajedrez, evaluó la posición antes de ${esc(d.j.etiqueta)}: ${chip(verd(d.antes))} <span class="num">${esc(verd(d.antes).num)}</span></li>
     <li>Y después: ${chip(verd(d.despues))} <span class="num">${esc(verd(d.despues).num)}</span></li>
-    ${l.length ? `<li>Siguió la línea que espera el motor: ${l.map(m => esc(m.etiqueta)).join(' ')}</li>` : ''}
+    ${l.length ? `<li>Siguió las jugadas que espera Stockfish: ${l.map(m => esc(m.etiqueta)).join(', ')}</li>` : ''}
     ${ex && (ex.pierdo.length || ex.gano.length) ? `<li>Contó el material al final de esa línea: ${ex.pierdo.length ? 'se pierde ' + esc(X.lista(ex.pierdo)) : ''}${ex.gano.length ? (ex.pierdo.length ? ' a cambio de ' : 'se gana ') + esc(X.lista(ex.gano)) : ''}.</li>` : ''}
     <li>Revisó qué piezas quedan atacadas en el tablero.</li>
-  </ol><p class="fuente">Stockfish (profundidad 12) corre en tu navegador. Los números miden la ventaja en peones (+ es bueno para ti). Las frases se arman con estos cálculos: no hay un modelo de lenguaje.</p></details>`;
+  </ol><p class="fuente">Stockfish corre en tu navegador (profundidad 12). Los números miden la ventaja en peones (+ es bueno para ti). Las frases se arman con estos cálculos: no hay un modelo de lenguaje.</p></details>`;
 }
 
 function pasoQue(d){
   const f = d.f;
-  if(!d.despues) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish todavía no llega a esta jugada.</p>`;
+  if(!d.despues) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>El análisis todavía no llega a esta jugada.</p>`;
   if(f){
     const ex = X.error(f);
     const real = X.enLaPartida(ex, f.propio);
-    const ms = X.motivos(ex.conceptos, {propio: f.propio}).filter(m => m.tipo !== 'bien').slice(0, 2);
-    return `<p class="lead">${esc(X.quePaso(ex, f.propio))}</p>
+    // En un error del rival solo interesa lo que dejó en peligro; para ti es una oportunidad, por eso no va en rojo.
+    const ms = X.motivos(ex.conceptos, {propio: f.propio})
+      .filter(m => m.tipo !== 'bien' && !(ex.porque && m.tipo === 'mal') && (f.propio || m.tipo === 'mal'))
+      .slice(0, 2).map(m => f.propio ? m : {...m, tipo: 'neutro'});
+    const lead = conCasillas(X.quePaso(ex, f.propio));
+    return `${f.propio && ex.porque ? `<p class="lead alerta"><span class="mo-ic" aria-hidden="true">⚠</span><span>${lead}</span></p>` : `<p class="lead">${lead}</p>`}
       ${htmlMotivos(ms)}
       <p class="real real-${real.tipo}">${esc(real.txt)}</p>
-      <div class="toggles" aria-label="Flechas en el tablero">
-        ${ex.respuesta ? `<button type="button" class="tog" data-acc="flecha" data-arg="amenaza" aria-pressed="${S.flechasQue.amenaza}">${T.leyenda(['amenaza'])}</button>` : ''}
-        ${ex.real && !ex.rivalAcerto ? `<button type="button" class="tog" data-acc="flecha" data-arg="real" aria-pressed="${S.flechasQue.real}">${T.leyenda(['real'])}</button>` : ''}
-      </div>
-      <div class="acciones"><button type="button" class="btn-sec" data-acc="paso" data-arg="sigue">Ver la amenaza paso a paso</button><button type="button" class="btn-sec" data-acc="probar-aqui">No me convence: probarlo yo</button></div>
+      <div class="acciones"><button type="button" class="btn-sec" data-acc="probar-aqui">${f.propio ? 'No me convence: probarlo yo' : 'Probarlo yo'}</button></div>
       ${htmlComoLoSabe(d, ex)}`;
   }
-  const v = verd(d.despues);
-  const ms = X.motivos(X.conceptos(d.j.fenAntes, uciJ(d.j)), {propio: d.propio});
+  const aun = d.propio && ['peor', 'desventaja', 'pierde'].includes(verd(d.despues).cls);
+  const ms = X.motivos(X.conceptos(d.j.fenAntes, uciJ(d.j)), {propio: d.propio}).map(m => d.propio || m.tipo !== 'mal' ? m : {...m, tipo: 'neutro'});
   const sig = J[S.sel + 1];
-  return `<p class="lead">${d.propio ? (d.esMejor ? 'Muy bien: es la misma jugada que elige Stockfish.' : 'Buena jugada: no perdiste ventaja.') : 'Jugada del rival sin errores.'} Después de ella la posición queda ${chip(v)} para ti.</p>
+  return `<p class="lead">${d.propio ? (d.esMejor ? 'Muy bien: era la mejor jugada.' : 'Buena jugada: no empeoraste tu posición.') : 'Jugada del rival sin errores.'} ${aun ? 'Aun así, ' : ''}<b>${esc(aun ? X.frase(d.despues, YO) : may(X.frase(d.despues, YO)))}</b>.</p>
     ${htmlMotivos(ms)}
     ${sig ? `<p class="real real-neutro">En tu partida ${sig.color === YO ? 'jugaste' : 'el rival respondió'} ${esc(sig.etiqueta)}.</p>` : ''}
     ${htmlComoLoSabe(d, null)}`;
@@ -509,26 +544,26 @@ function veredictoIdea(evIdea, d){
   const pi = X.puntos(evIdea, YO), pb = X.puntos(d.antes, YO), pj = X.puntos(d.despues, YO);
   const s = d.propio ? 1 : -1;
   if((pb - pi) * s <= 30) return {cls: 'ok', txt: '¡Tan buena como la mejor!'};
-  if((pi - pj) * s >= 50) return {cls: 'medio', txt: 'Mejor que la que jugaste, pero hay algo mejor.'};
-  return {cls: 'no', txt: 'No mejora la que jugaste.'};
+  if((pi - pj) * s >= 50) return {cls: 'medio', txt: `Mejor que la que ${d.propio ? 'jugaste' : 'jugó'}, pero hay algo mejor.`};
+  return {cls: 'no', txt: `No mejora la que ${d.propio ? 'jugaste' : 'jugó'}.`};
 }
 
 function pasoMejor(d){
-  if(!d.antes || !d.mejorUci) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish todavía no llega a esta jugada.</p>`;
+  if(!d.antes || !d.mejorUci) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>El análisis todavía no llega a esta jugada.</p>`;
   const mejor = etq(d.j.fenAntes, d.mejorUci);
-  if(d.esMejor) return `<p class="lead">✓ ${esc(d.j.etiqueta)} ya era la mejor jugada según Stockfish.</p>${htmlMotivos(X.motivos(X.conceptos(d.j.fenAntes, d.mejorUci), {propio: d.propio}))}`;
+  if(d.esMejor) return `<p class="lead">✓ ${esc(may(d.j.etiqueta))} ya era la mejor jugada.</p>${htmlMotivos(X.motivos(X.conceptos(d.j.fenAntes, d.mejorUci), {propio: d.propio}))}`;
   const ideas = (g.intentos[S.sel] || []).map(u => {
     const m = movDe(d.j.fenAntes, u);
     if(!m) return '';
     pedirEval(m.fen);
     const e = EVS.get(m.fen);
     const r = e ? veredictoIdea(e, d) : null;
-    return `<li><b>${esc(m.etiqueta)}</b> ${e ? chip(verd(e)) : '<span class="spin" aria-hidden="true"></span>'} ${r ? `<span class="idea-${r.cls}">${r.txt}</span>` : ''}</li>`;
+    return `<li><b>${esc(may(m.etiqueta))}</b> ${e ? chip(verd(e)) : '<span class="spin" aria-hidden="true"></span>'} ${r ? `<span class="idea-${r.cls}">${r.txt}</span>` : ''}</li>`;
   }).join('');
   if(!g.revelado[S.sel]){
     const v = S.vista;
     return `<p class="lead">¿Encuentras algo mejor que ${esc(d.j.etiqueta)}?</p>
-      <p>El tablero muestra la posición de <b>antes</b> de tu jugada. Mueve una pieza para probar tu idea y Stockfish te dirá qué tal es. Pensarla tú primero ayuda a recordarla.</p>
+      <p>Mueve una pieza en el tablero para probar tu idea.</p>
       ${ideas ? `<ul class="ideas">${ideas}</ul>` : ''}
       <div class="acciones">
         ${v && v.tipo === 'intento' && v.paso ? '<button type="button" class="btn-sec" data-acc="otra">Probar otra jugada</button>' : ''}
@@ -537,10 +572,10 @@ function pasoMejor(d){
   }
   const c = X.conceptos(d.j.fenAntes, d.mejorUci);
   const linea = X.seguir(d.j.fenAntes, d.antes.pv, 6).jugadas;
-  return `<p class="lead">Era mejor <b>${esc(mejor)}</b>: la posición seguía ${chip(verd(d.antes))}. Con ${esc(d.j.etiqueta)} quedaba ${chip(verd(d.despues))}.</p>
+  return `<p class="lead">Era mejor <b>${esc(mejor)}</b>: con ella ${como(d.antes, true)}. Con ${esc(d.j.etiqueta)}, ${como(d.despues, true)}.</p>
     ${htmlMotivos(X.motivos(c, {propio: d.propio}))}
     <p class="sub">Cómo seguiría (toca una jugada para verla):</p>
-    <div class="linea">${linea.map((m, k) => `<button type="button" class="pchip ${m.color === YO ? 'yo' : 'riv'} ${S.vista && S.vista.tipo === 'mejor' && S.vista.paso === k + 1 ? 'on' : ''}" data-acc="linpaso-mejor" data-arg="${k + 1}">${esc(m.etiqueta)}</button>`).join('')}</div>
+    <div class="linea">${linea.map((m, k) => `<button type="button" class="pchip ${m.color === YO ? 'yo' : 'riv'} ${S.vista && S.vista.tipo === 'mejor' && S.vista.paso === k + 1 ? 'on' : ''}" data-acc="linpaso-mejor" data-arg="${k + 1}" title="${esc(may(m.etiqueta))}" aria-label="${esc(m.etiqueta)}">${fig(m.corta)}</button>`).join('')}</div>
     ${ideas ? `<p class="sub">Tus intentos:</p><ul class="ideas">${ideas}</ul>` : ''}`;
 }
 
@@ -559,7 +594,7 @@ function criterio(prop, uci, d){
 }
 
 function pasoComparar(d){
-  if(!d.despues) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish todavía no llega a esta jugada.</p>`;
+  if(!d.despues) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>El análisis todavía no llega a esta jugada.</p>`;
   const prop = g.proposito[S.sel] || null;
   const ops = opcionesComparar(S.sel);
   const cand = S.cand[S.sel];
@@ -568,11 +603,11 @@ function pasoComparar(d){
     const cr = criterio(prop || 'nada', o.uci, d);
     const resp = o.respuestaUci ? etq(movDe(d.j.fenAntes, o.uci).fen, o.respuestaUci) : '';
     return `<button type="button" class="cj ${S.comp === o.key ? 'on' : ''} ${o.mejor ? 'mejor' : ''} ${o.key === 'tuya' ? 'tuya' : ''}" data-acc="comp" data-arg="${esc(o.key)}" aria-pressed="${S.comp === o.key}">
-      <span class="cj-tag">${esc(o.tag)}${o.tuIdea ? ' · también la probaste' : ''}</span>
-      <b class="cj-san">${esc(etq(d.j.fenAntes, o.uci))}</b>
-      ${v ? chip(v) : '<span class="cargando"><span class="spin" aria-hidden="true"></span>evaluando</span>'}
+      <span class="cj-cab"><b class="cj-san">${esc(may(etq(d.j.fenAntes, o.uci)))}</b>
+        ${v ? chip(v) : '<span class="cargando"><span class="spin" aria-hidden="true"></span>evaluando</span>'}
+        <span class="cj-tag">${esc(o.tag)}${o.tuIdea ? ' · la probaste' : ''}</span></span>
       ${cr.txt ? `<span class="cj-crit">${esc(cr.txt)}</span>` : ''}
-      ${resp ? `<span class="cj-resp">Respuesta: ${esc(resp)}</span>` : ''}
+      ${resp && S.comp === o.key ? `<span class="cj-resp">El rival respondería: ${esc(resp)}</span>` : ''}
     </button>`;
   }).join('');
   // Conclusión según el objetivo del jugador (Tarea 2.3.2).
@@ -587,48 +622,50 @@ function pasoComparar(d){
       const gana = validas.map(o => ({o, n: criterio(prop, o.uci, d).n})).sort((a, b) => b.n - a.n)[0].o;
       const obj = PROPOSITOS.find(p => p.id === prop).txt.toLowerCase();
       if(gana.key === 'tuya') concl = `Para ${obj}, tu jugada ya era una buena elección.`;
-      else concl = `Para ${obj}, <b>${esc(etq(d.j.fenAntes, gana.uci))}</b> cumple tu objetivo (${esc(criterio(prop, gana.uci, d).txt.toLowerCase())}) y deja la posición ${chip(verd(gana.ev))}. ${tuya.ev ? `Con ${esc(d.j.etiqueta)} quedaba ${chip(verd(tuya.ev))}.` : ''}`;
-    } else if(mejor.key !== 'tuya') concl = `La que mejor conserva tu posición es <b>${esc(etq(d.j.fenAntes, mejor.uci))}</b> (${chip(verd(mejor.ev))}). Dinos qué buscabas para comparar según tu objetivo.`;
-    else concl = 'Tu jugada es la que mejor conserva la posición.';
+      else concl = `Para ${obj}, <b>${esc(etq(d.j.fenAntes, gana.uci))}</b> cumple tu objetivo (${esc(criterio(prop, gana.uci, d).txt.toLowerCase())}) y con ella ${como(gana.ev, true)}. ${tuya.ev ? `Con ${esc(d.j.etiqueta)}, ${como(tuya.ev, true)}.` : ''}`;
+    } else if(mejor.key === 'tuya') concl = 'Tu jugada es la que mejor conserva la posición.';
   }
-  return `<p class="q">¿Qué buscabas con ${esc(d.j.etiqueta)}?</p>
+  // Las jugadas van primero y entran sin bajar (Johnson 3.4: lo más importante, arriba).
+  return `<div class="cjs">${cards}${cand === 'cargando' ? '<div class="cj fantasma"><span class="spin" aria-hidden="true"></span>Buscando otras jugadas…</div>' : ''}</div>
+    <p class="q">¿Qué buscabas con ${esc(d.j.etiqueta)}?</p>
     <div class="seg" role="radiogroup" aria-label="Tu objetivo">${PROPOSITOS.map(p => `<button type="button" class="segb" role="radio" data-acc="proposito" data-arg="${p.id}" aria-checked="${prop === p.id}">${p.txt}</button>`).join('')}</div>
-    <div class="cjs">${cards}${cand === 'cargando' ? '<div class="cj fantasma"><span class="spin" aria-hidden="true"></span>Stockfish busca alternativas…</div>' : ''}</div>
     ${concl ? `<p class="concl">${concl}</p>` : ''}
     <p class="sub">¿Otra jugada en mente? <button type="button" class="link" data-acc="mi-jugada">Pruébala en el tablero</button> y aparecerá aquí.</p>`;
 }
 
 function pasoSigue(d){
-  if(!d.despues) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish todavía no llega a esta jugada.</p>`;
+  if(!d.despues) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>El análisis todavía no llega a esta jugada.</p>`;
   const l = X.seguir(d.j.fenDespues, d.despues.pv, 8).jugadas;
   const partida = J.slice(S.sel + 1, S.sel + 9);
   const enLinea = S.vista && S.vista.tipo === 'linea';
-  return `<p class="sub">Lo que espera Stockfish después de ${esc(d.j.etiqueta)}:</p>
-    <div class="linea">${l.map((m, k) => `<button type="button" class="pchip ${m.color === YO ? 'yo' : 'riv'} ${enLinea && S.vista.paso === k + 1 ? 'on' : ''}" data-acc="linpaso-linea" data-arg="${k + 1}">${esc(m.etiqueta)}</button>`).join('') || '<span class="nota">Sin continuación.</span>'}</div>
+  return `<p class="sub">Cómo podría seguir después de ${esc(d.j.etiqueta)}:</p>
+    <div class="linea">${l.map((m, k) => `<button type="button" class="pchip ${m.color === YO ? 'yo' : 'riv'} ${enLinea && S.vista.paso === k + 1 ? 'on' : ''}" data-acc="linpaso-linea" data-arg="${k + 1}" title="${esc(may(m.etiqueta))}" aria-label="${esc(m.etiqueta)}">${fig(m.corta)}</button>`).join('') || '<span class="nota">Sin continuación.</span>'}</div>
     <p class="nota">Avanza con ‹ › debajo del tablero o con las flechas del teclado.</p>
     <p class="sub">Lo que pasó en tu partida:</p>
-    <div class="linea">${partida.map(j => `<button type="button" class="pchip ${j.color === YO ? 'yo' : 'riv'}" data-acc="ir" data-arg="${j.indice}">${esc(j.etiqueta)}</button>`).join('') || '<span class="nota">La partida terminó aquí.</span>'}</div>`;
+    <div class="linea">${partida.map(j => `<button type="button" class="pchip ${j.color === YO ? 'yo' : 'riv'}" data-acc="ir" data-arg="${j.indice}" title="${esc(may(j.etiqueta))}" aria-label="${esc(j.etiqueta)}">${fig(j.corta)}</button>`).join('') || '<span class="nota">La partida terminó aquí.</span>'}</div>`;
 }
 
 function htmlRevision(){
   if(S.sel < 0) return htmlBienvenida();
   const d = datos(S.sel), f = d.f;
   const l = listaErrores(), pos = l.findIndex(x => x.index === S.sel);
-  const badge = f ? `<span class="badge ${CLASE[f.kind]}">${SIMBOLO[f.kind]} ${f.kind}${f.propio ? '' : ' del rival'}</span>`
-    : d.despues ? `<span class="badge bien">✓ ${d.esMejor ? 'Mejor jugada' : 'Sin errores'}</span>` : '';
-  const cambio = d.antes && d.despues ? `<div class="cambio" aria-label="Cómo cambió la posición">${chip(verd(d.antes))}<span aria-hidden="true">→</span>${chip(verd(d.despues))}</div>` : '';
+  // Qué error es y si se revisó ya lo dice su ficha en «Tus errores». El cambio solo se muestra en tus errores:
+  // en las demás jugadas lo cuenta el texto, y en las del rival no quedaba claro para quién era mejor o peor.
+  const va = d.antes && verd(d.antes), vd = d.despues && verd(d.despues);
+  const cambio = f && f.propio && va && vd && va.txt !== vd.txt ? `<div class="cambio" aria-label="Cómo cambió tu posición">${chip(va)}<span aria-hidden="true">→</span>${chip(vd)}</div>` : '';
   const cuerpo = {que: pasoQue, mejor: pasoMejor, comparar: pasoComparar, sigue: pasoSigue}[S.paso](d);
   return `<article class="rev">
     <header class="rev-cab">
-      <div class="rev-l1">${badge}${pos >= 0 ? `<span class="rev-n">Error ${pos + 1} de ${l.length}</span>` : ''}${f && f.propio && g.revisados[S.sel] ? '<span class="rev-hecho">✓ Revisado</span>' : ''}</div>
-      <h3>${esc(d.j.etiqueta)} <small>${d.propio ? 'tu jugada' : 'jugada del rival'}</small></h3>
+      <h3>${esc(may(d.j.etiqueta))} <small>${d.propio ? 'tu jugada' : 'jugada'} ${d.j.numero}${d.propio ? '' : ' del rival'}</small></h3>
       ${cambio}
     </header>
-    <div class="pasos" role="tablist" aria-label="Preguntas sobre esta jugada">${PASOS.map((p, k) => `<button type="button" role="tab" class="pt" data-acc="paso" data-arg="${p.id}" aria-selected="${S.paso === p.id}"><span class="pt-n">${k + 1}</span>${p.txt}</button>`).join('')}</div>
+    <div class="pasos" role="tablist" aria-label="Preguntas sobre esta jugada">${pasosDe(S.sel).map((p, k) => `<button type="button" role="tab" class="pt" data-acc="paso" data-arg="${p.id}" aria-selected="${S.paso === p.id}"><span class="pt-n">${k + 1}</span>${p.txt}</button>`).join('')}</div>
     <div class="paso" role="tabpanel">${cuerpo}</div>
     <footer class="rev-pie">
       <button type="button" class="btn-sec" data-acc="error" data-arg="-1" ${l.length && (pos > 0 || (pos < 0 && l.some(x => x.index < S.sel))) ? '' : 'disabled'}>‹ Error anterior</button>
-      <button type="button" class="btn-prim" data-acc="error" data-arg="1" ${l.length && (pos >= 0 ? pos < l.length - 1 : l.some(x => x.index > S.sel)) ? '' : 'disabled'}>Siguiente error ›</button>
+      ${l.length && pos === l.length - 1 && f.propio
+        ? `<button type="button" class="btn-prim" data-acc="error" data-arg="1" ${g.revisados[S.sel] ? 'disabled' : ''}>${g.revisados[S.sel] ? 'Es el último error' : 'Marcar como revisado ✓'}</button>`
+        : `<button type="button" class="btn-prim" data-acc="error" data-arg="1" ${l.length && (pos >= 0 ? pos < l.length - 1 : l.some(x => x.index > S.sel)) ? '' : 'disabled'}>Siguiente error ›</button>`}
     </footer>
   </article>`;
 }
@@ -636,14 +673,14 @@ function htmlRevision(){
 // ---------- Conversación (el «chat» de la IA, anclado a la jugada) ----------
 const hiloKey = () => S.sel < 0 ? 'g' : String(S.sel);
 function sugerencias(){
-  if(S.sel < 0) return ['¿Cuál fue mi peor error?', '¿Qué significa Cxd5?', '¿Cómo uso IAjedrez?'];
+  if(S.sel < 0) return ['¿Cuál fue mi peor error?', '¿Cómo uso IAjedrez?'];
   const d = datos(S.sel), f = d.f, out = [];
   if(f && f.propio){
     out.push(`¿Por qué ${d.j.etiqueta} fue un error?`);
     out.push('¿Qué debí jugar?');
     const ex = X.error(f);
     if(ex && ex.real && !ex.rivalAcerto) out.push('¿Por qué el rival no lo aprovechó?');
-    else { const c = S.cand[S.sel]; if(Array.isArray(c) && c[1]) out.push(`¿Y si jugaba ${etq(d.j.fenAntes, c[1].uci).replace(/^\d+\.+\s*/, '')}?`); else out.push('¿Cómo sigue?'); }
+    else { const c = S.cand[S.sel]; if(Array.isArray(c) && c[1]) out.push(`¿Y si jugaba ${etq(d.j.fenAntes, c[1].uci)}?`); else out.push('¿Cómo sigue?'); }
   } else if(f){ out.push('¿Qué pude aprovechar?', '¿Cómo sigue?'); }
   else out.push(`¿Fue buena ${d.j.etiqueta}?`, '¿Qué otra jugada había?', '¿Cómo sigue?');
   return out.slice(0, 3);
@@ -656,14 +693,16 @@ function buscarJugada(q){
     const n = +m[1], negras = m[2] !== '.', tok = m[3].replace(/0/g, 'O');
     for(const i of [(n - 1) * 2 + (negras ? 1 : 0), (n - 1) * 2 + (negras ? 0 : 1)]){
       const j = J[i];
-      if(j && (j.sanEs.replace(/[+#]/g, '') === tok || j.san.replace(/[+#]/g, '') === tok)) return i;
+      if(j && esJugada(tok, j)) return i;
     }
   }
   const m2 = q.match(/\b(?:jugada|la)\s+(\d+)\b/i);
   if(m2){ const i = (+m2[1] - 1) * 2 + (YO === 'b' ? 1 : 0); if(J[i]) return i; }
+  // «¿Y si jugaba caballo a f6?» habla de la posición elegida, aunque esa jugada aparezca después en la partida.
+  const alt = S.sel >= 0 && /(y si|en vez de|en lugar de|si jugaba|si hubiera)/i.test(q);
   for(const tok of tokens(q)){
-    const t = tok.replace(/[+#]/g, '');
-    const hits = J.filter(j => j.sanEs.replace(/[+#]/g, '') === t);
+    if(alt && leerJugadas(tok, J[S.sel].fenAntes).ok.length) return null;
+    const hits = J.filter(j => esJugada(tok, j));
     if(hits.length){
       const mias = hits.filter(j => j.color === YO), cand = mias.length ? mias : hits;
       return cand.reduce((a, b) => Math.abs(b.indice - S.sel) < Math.abs(a.indice - S.sel) ? b : a).indice;
@@ -676,13 +715,13 @@ function clasificar(q, idx){
   const low = q.toLowerCase();
   const toks = tokens(q);
   const ref = idx >= 0 ? J[idx] : null;
-  const otras = ref ? toks.filter(t => t.replace(/[+#]/g, '') !== ref.sanEs.replace(/[+#]/g, '') && t.replace(/[+#]/g, '') !== ref.san.replace(/[+#]/g, '')) : toks;
+  const otras = ref ? toks.filter(t => !esJugada(t, ref)) : toks;
   if(/(c[oó]mo (uso|funciona)|ayuda|qu[eé] puedes|qu[eé] sabes)/.test(low)) return {kind: 'ayuda'};
   if(/(peor|m[aá]s grave|mayor) error|d[oó]nde perd[ií]|en qu[eé] me equivoqu/.test(low)) return {kind: 'peor'};
   if(/(notaci[oó]n|qu[eé] significa|c[oó]mo se lee|qu[eé] quiere decir)/.test(low)) return {kind: 'notacion', toks};
-  if(/(prob(ar|emos|ar[ée])|reproduc|secuencia|ponla|ponlo en el tablero)/.test(low) && toks.length) return {kind: 'probar'};
+  if(/(prob(ar|emos|ar[ée])|prueb[aoe]|reproduc|secuencia|ponla|ponlo en el tablero)/.test(low) && toks.length) return {kind: 'probar'};
   if(idx >= 0 && otras.length && /(y si|qu[eé] pasa(ba|r[ií]a)? si|en vez de|en lugar de|compar|si jugaba|si hubiera|era mejor|ser[ií]a mejor|o\s+[RDTAC]?[a-h])/.test(low)) return {kind: 'alt', tok: otras[0]};
-  if(idx >= 0 && /(quer[ií]a|buscaba|intentaba|mi plan|mi idea|mi objetivo)/.test(low)) return {kind: 'objetivo', prop: /atac|amenaz|presion/.test(low) ? 'atacar' : /defen|proteg|salv|cubr/.test(low) ? 'defender' : /mejor|activ|desarroll|coloc|centr/.test(low) ? 'mejorar' : null};
+  if(idx >= 0 && ref.color === YO && /(quer[ií]a|buscaba|intentaba|mi plan|mi idea|mi objetivo)/.test(low)) return {kind: 'objetivo', prop: /atac|amenaz|presion/.test(low) ? 'atacar' : /defen|proteg|salv|cubr/.test(low) ? 'defender' : /mejor|activ|desarroll|coloc|centr/.test(low) ? 'mejorar' : null};
   if(idx >= 0 && /(rival|no me (comi|captur|tom)|no (lo )?aprovech|respond|contest|qu[eé] pude aprovechar)/.test(low)) return {kind: 'rival'};
   if(idx >= 0 && /(mejor|deb[ií]|qu[eé] (pod[ií]a |deb[ií]a |ten[ií]a que )?(jugar|hacer|mover)|alternativa|otra jugada|recomiend)/.test(low) && !/fue buena/.test(low)) return {kind: 'mejor'};
   if(idx >= 0 && /(sigue|segu[ií]a|contin[uú]|despu[eé]s|l[ií]nea|y luego)/.test(low)) return {kind: 'sigue'};
@@ -691,7 +730,8 @@ function clasificar(q, idx){
   return {kind: 'nada'};
 }
 
-function preguntar(texto){
+// `sug`: viene de un botón; ya se sabe qué se preguntó y no hace falta repetirlo con «Entendí: …».
+function preguntar(texto, sug){
   const q = String(texto || '').trim();
   if(!q) return;
   // Si la pregunta nombra otra jugada de la partida, la respuesta se ancla a esa jugada (salvo dudas de notación).
@@ -699,7 +739,7 @@ function preguntar(texto){
   if(ref !== null && ref !== S.sel) seleccionar(ref);
   const idx = S.sel;
   const c = clasificar(q, idx);
-  const e = {q, idx, ...c};
+  const e = {q, idx, ...c, ...(sug ? {sug: true} : {})};
   if(c.kind === 'alt'){
     const r = leerJugadas(c.tok, J[idx].fenAntes);
     if(r.ok.length){ e.uci = r.ok[0]; registrarIdea(idx, e.uci); pedirEval(movDe(J[idx].fenAntes, e.uci).fen); }
@@ -738,19 +778,19 @@ function explicarNotacion(tok){
 
 function responderHTML(e){
   const idx = e.idx, d = idx >= 0 ? datos(idx) : null;
-  const esperar = `<p class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish todavía está analizando esa parte de la partida. La respuesta aparecerá aquí sola.</p>`;
+  const esperar = `<p class="cargando"><span class="spin" aria-hidden="true"></span>Todavía se está analizando esa parte de la partida. La respuesta aparecerá aquí sola.</p>`;
   let ent = '', html = '';
   const lbl = d ? d.j.etiqueta : '';
   switch(e.kind){
     case 'ayuda':
       ent = 'Entendí: quieres saber qué puedes preguntar.';
-      html = `<p>Puedo responder sobre cualquier jugada de tu partida: por qué fue un error, qué debiste jugar, qué pasa si jugabas otra («¿y si jugaba Ae3?»), qué hizo o pudo hacer el rival, cómo sigue y qué significa una notación. También puedo reproducir jugadas escritas en el tablero («probar Cxd5 Axd5»).</p>`;
+      html = `<p>Puedo responder sobre cualquier jugada de tu partida: por qué fue un error, qué debiste jugar, qué pasa si jugabas otra («¿y si jugaba alfil a e3?»), qué hizo o pudo hacer el rival, cómo sigue y qué significa una jugada en notación. También puedo reproducir jugadas escritas en el tablero («probar caballo a d5»).</p>`;
       break;
     case 'peor': {
       if(!S.listo && !misErrores().length){ ent = 'Entendí: quieres ver tu peor error.'; html = esperar; break; }
       const f = fila(idx);
       ent = 'Entendí: quieres ver el error que más te costó.';
-      html = f ? `<p>Fue <b>${esc(lbl)}</b>: la posición pasó de ${chip(verd(d.antes))} a ${chip(verd(d.despues))}. ${esc(X.quePaso(X.error(f), true))}</p>` : '<p>Stockfish no encontró errores tuyos.</p>';
+      html = f ? `<p>Fue <b>${esc(lbl)}</b>: la posición pasó de ${chip(verd(d.antes))} a ${chip(verd(d.despues))}. ${esc(X.quePaso(X.error(f), true))}</p>` : '<p>No se encontraron errores tuyos.</p>';
       break;
     }
     case 'notacion': {
@@ -768,10 +808,10 @@ function responderHTML(e){
       const m = movDe(d.j.fenAntes, e.uci);
       ent = `Entendí: quieres comparar ${lbl} con ${m.etiqueta}, desde la misma posición.`;
       const ev = EVS.get(m.fen);
-      if(!ev || !d.despues){ pedirEval(m.fen); html = `<p class="cargando"><span class="spin" aria-hidden="true"></span>Stockfish está evaluando ${esc(m.etiqueta)}…</p>`; break; }
+      if(!ev || !d.despues){ pedirEval(m.fen); html = `<p class="cargando"><span class="spin" aria-hidden="true"></span>Evaluando ${esc(m.etiqueta)}…</p>`; break; }
       const r = veredictoIdea(ev, d);
       const ms = X.motivos(X.conceptos(d.j.fenAntes, e.uci), {propio: d.propio}).slice(0, 2);
-      html = `<p>Con <b>${esc(m.etiqueta)}</b> la posición quedaba ${chip(verd(ev))}; con ${esc(lbl)}, ${chip(verd(d.despues))}. <b>${r.txt}</b></p>${htmlMotivos(ms)}${ev.mejor ? `<p>El rival respondería ${esc(etq(m.fen, ev.mejor))}.</p>` : ''}<div class="acciones">${boton('Verlas lado a lado', 'comp-idea', e.uci)}</div>`;
+      html = `<p>Con <b>${esc(m.etiqueta)}</b>, ${como(ev, true)}${X.frase(ev, YO, true) === X.frase(d.despues, YO, true) ? `, igual que con ${esc(lbl)}` : `; con ${esc(lbl)}, ${como(d.despues, true)}`}. <b>${r.txt}</b></p>${htmlMotivos(ms)}${ev.mejor ? `<p>${d.propio ? 'El rival respondería' : 'Tu mejor respuesta sería'} ${esc(etq(m.fen, ev.mejor))}.</p>` : ''}${d.propio ? `<div class="acciones">${boton('Verlas lado a lado', 'comp-idea', e.uci)}</div>` : ''}`;
       break;
     }
     case 'objetivo': {
@@ -788,27 +828,27 @@ function responderHTML(e){
       if(f){
         const ex = X.error(f), real = X.enLaPartida(ex, f.propio);
         const fr = ex.real ? fila(ex.real.indice) : null;
-        html = `<p>${esc(X.quePaso(ex, f.propio))}</p><p class="real real-${real.tipo}">${esc(real.txt)}</p>${f.propio && !ex.rivalAcerto && fr ? `<p>Su jugada también fue un error (${SIMBOLO[fr.kind]} ${esc(fr.kind)}). El motor no puede saber por qué no lo vio: solo que la amenaza era real.</p>` : ''}<div class="acciones">${boton('Ver ambas flechas', 'paso', 'que')}</div>`;
+        html = `<p>${esc(X.quePaso(ex, f.propio))}</p><p class="real real-${real.tipo}">${esc(real.txt)}</p>${f.propio && !ex.rivalAcerto && fr ? `<p>Su jugada también fue un error (${NIVEL[fr.kind].toLowerCase()}). El motor no puede saber por qué no lo vio: solo que la amenaza era real.</p>` : ''}<div class="acciones">${boton('Ver ambas flechas', 'paso', 'que')}</div>`;
       } else {
         const sig = J[idx + 1];
-        html = sig ? `<p>En tu partida ${sig.color === YO ? 'jugaste' : 'el rival respondió'} ${esc(sig.etiqueta)}. ${d.despues.mejor && d.despues.mejor.slice(0, 4) === sig.from + sig.to ? 'Era la mejor respuesta según Stockfish.' : 'Stockfish prefería ' + esc(etq(d.j.fenDespues, d.despues.mejor)) + '.'}</p>` : '<p>La partida terminó con esta jugada.</p>';
+        html = sig ? `<p>En tu partida ${sig.color === YO ? 'jugaste' : 'el rival respondió'} ${esc(sig.etiqueta)}. ${d.despues.mejor && d.despues.mejor.slice(0, 4) === sig.from + sig.to ? 'Era la mejor respuesta.' : 'Lo mejor era ' + esc(etq(d.j.fenDespues, d.despues.mejor)) + '.'}</p>` : '<p>La partida terminó con esta jugada.</p>';
       }
       break;
     }
     case 'mejor': {
       if(!d.antes || !d.mejorUci){ ent = `Entendí: quieres saber qué debiste jugar en lugar de ${lbl}.`; html = esperar; break; }
       ent = `Entendí: quieres saber qué ${d.propio ? 'debiste' : 'debió'} jugar en lugar de ${lbl}.`;
-      if(d.esMejor){ html = `<p>${esc(lbl)} ya era la mejor jugada según Stockfish.</p>`; break; }
+      if(d.esMejor){ html = `<p>${esc(lbl)} ya era la mejor jugada.</p>`; break; }
       if(!g.revelado[idx] && d.propio){ html = `<p>¿Quieres intentarlo primero? Pensarla tú ayuda a recordarla.</p><div class="acciones">${boton('Intentarlo en el tablero', 'paso', 'mejor')}${boton('Muéstramela ya', 'revelar')}</div>`; break; }
       const mejor = etq(d.j.fenAntes, d.mejorUci);
-      html = `<p>Era mejor <b>${esc(mejor)}</b> (${chip(verd(d.antes))}).</p>${htmlMotivos(X.motivos(X.conceptos(d.j.fenAntes, d.mejorUci), {propio: d.propio}).slice(0, 2))}<div class="acciones">${boton('Verla en el tablero', 'paso', 'mejor')}</div>`;
+      html = `<p>Era mejor <b>${esc(mejor)}</b>${d.propio ? ` (${chip(verd(d.antes))})` : ' para el rival'}.</p>${htmlMotivos(X.motivos(X.conceptos(d.j.fenAntes, d.mejorUci), {propio: d.propio}).slice(0, 2))}${d.propio ? `<div class="acciones">${boton('Verla en el tablero', 'paso', 'mejor')}</div>` : ''}`;
       break;
     }
     case 'sigue': {
       if(!d.despues){ ent = `Entendí: quieres ver cómo sigue después de ${lbl}.`; html = esperar; break; }
       ent = `Entendí: quieres ver cómo sigue la partida después de ${lbl}.`;
       const l = X.seguir(d.j.fenDespues, d.despues.pv, 6).jugadas;
-      html = `<p>Según Stockfish: ${esc(l.map(m => m.etiqueta).join(' '))}.</p><div class="acciones">${boton('Verla paso a paso', 'paso', 'sigue')}</div>`;
+      html = `<p>Podría seguir así: ${esc(l.map(m => m.etiqueta).join(', '))}.</p><div class="acciones">${boton('Verla paso a paso', 'paso', 'sigue')}</div>`;
       break;
     }
     case 'porque': {
@@ -817,10 +857,10 @@ function responderHTML(e){
       if(f){
         const ex = X.error(f);
         ent = `Entendí: quieres saber por qué ${lbl} fue ${f.propio ? 'un error' : 'un error del rival'}.`;
-        html = `<p>${esc(X.quePaso(ex, f.propio))}</p>${htmlMotivos(X.motivos(ex.conceptos, {propio: f.propio}).filter(m => m.tipo === 'mal').slice(0, 1))}<div class="acciones">${boton('Verlo en el tablero', 'paso', 'que')}${f.propio ? boton('¿Qué debí jugar?', 'preguntar', '¿Qué debí jugar?') : ''}</div>`;
+        html = `<p>${esc(X.quePaso(ex, f.propio))}</p>${htmlMotivos(X.motivos(ex.conceptos, {propio: f.propio}).filter(m => m.tipo === 'mal' && !ex.porque).slice(0, 1))}<div class="acciones">${boton('Verlo en el tablero', 'paso', 'que')}${f.propio ? boton('¿Qué debí jugar?', 'preguntar', '¿Qué debí jugar?') : ''}</div>`;
       } else {
         ent = `Entendí: quieres saber si ${lbl} fue una buena jugada.`;
-        html = `<p>Sí: ${esc(lbl)} no perdió ventaja. La posición quedó ${chip(verd(d.despues))} para ti.${d.esMejor ? ' Es la misma jugada que elige Stockfish.' : ''}</p>`;
+        html = `<p>Sí: ${esc(lbl)} no fue un error. Después de ella, ${como(d.despues, true)}.${d.esMejor ? ' Era la mejor jugada.' : ''}</p>`;
       }
       break;
     }
@@ -831,29 +871,50 @@ function responderHTML(e){
   return {ent, html};
 }
 
+// Junto al chat solo van preguntas que no repiten las pestañas («¿Qué pasó?», «¿Qué debí jugar?», «Cómo sigue»).
+function sugerenciasChat(){
+  if(S.sel < 0) return ['¿Cuál fue mi peor error?', '¿Cómo uso IAjedrez?'];
+  const d = datos(S.sel);
+  if(!d.f || !d.f.propio) return sugerencias().slice(0, 1);
+  const c = S.cand[S.sel], otra = Array.isArray(c) && c[1] ? etq(d.j.fenAntes, c[1].uci) : '';
+  const ex = X.error(d.f), out = [];
+  if(ex && ex.real && !ex.rivalAcerto) out.push('¿Por qué el rival no lo aprovechó?');
+  if(otra) out.push(`¿Y si jugaba ${otra}?`);
+  // Si la última respuesta ya ofrece esas preguntas, no se repiten junto al campo.
+  const ult = (g.hilos[hiloKey()] || []).slice(-1)[0];
+  return ult && ult.kind === 'nada' ? out.filter(q => !sugerencias().includes(q)) : out;
+}
 function htmlHilo(){
   const h = g.hilos[hiloKey()] || [];
   if(!h.length) return '';
-  return `<section class="hilo-sec" aria-label="Tus preguntas"><h4>Tus preguntas sobre ${S.sel < 0 ? 'la partida' : esc(J[S.sel].etiqueta)}</h4><div id="hilo" class="hilo" aria-live="polite">${h.map((e, k) => {
+  return `<section class="hilo-sec" aria-label="Tus preguntas"><h4>Tus preguntas</h4><div id="hilo" class="hilo" aria-live="polite">${h.map((e, k) => {
     const r = responderHTML(e);
-    return `<div class="msg"><p class="msg-q">${esc(e.q)}</p><div class="msg-a"><p class="ent">${esc(r.ent)}${e.kind !== 'nada' ? ` <button type="button" class="link" data-acc="no-era" data-arg="${k}">No era eso</button>` : ''}</p>${S.menu === k ? `<div class="acciones">${sugerencias().map(s => boton(s, 'preguntar', s)).join('')}</div>` : ''}${r.html}</div></div>`;
+    return `<div class="msg"><p class="msg-q">${esc(e.q)}</p><div class="msg-a">${e.sug ? '' : `<p class="ent">${esc(r.ent)}${e.kind !== 'nada' ? ` <button type="button" class="link" data-acc="no-era" data-arg="${k}">No era eso</button>` : ''}</p>`}${S.menu === k ? `<div class="acciones">${sugerencias().map(s => boton(s, 'preguntar', s)).join('')}</div>` : ''}${r.html}</div></div>`;
   }).join('')}</div></section>`;
 }
 
 // ---------- Render general ----------
+// Tu idea y la respuesta del rival: se añade como segundo paso para poder verla con ›, igual que en «Comparar».
+function completarIntento(){
+  const v = S.vista;
+  if(!v || v.tipo !== 'intento' || v.jugadas.length !== 1) return;
+  const m = v.jugadas[0], e = EVS.get(m.fen), r = e && e.mejor && movDe(m.fen, e.mejor, 'motor');
+  if(r) v.jugadas.push(r);
+}
 function render(){
+  completarIntento();
   const pill = $('estado-motor');
   pill.innerHTML = S.listo ? '<span class="dot ok" aria-hidden="true"></span>Análisis listo' : `<span class="spin" aria-hidden="true"></span>${esc(S.estado)}`;
   $('grafica').innerHTML = htmlGrafica();
   $('lista').innerHTML = htmlLista();
   $('modo').innerHTML = htmlModo();
   dibujarTablero();
-  $('nav').innerHTML = htmlNav();
-  $('exp').innerHTML = htmlExplorar();
+  const nav = htmlNav();
+  if(S.navPrev !== nav){ S.navPrev = nav; $('nav').innerHTML = nav; }   // sin cambios no se redibuja: no cierra la lista de objetivos
   $('errores').innerHTML = htmlErrores();
   $('revision').innerHTML = htmlRevision() + htmlHilo();
-  $('chat-sug').innerHTML = sugerencias().map(s => `<button type="button" class="sug" data-acc="preguntar" data-arg="${esc(s)}">${esc(s)}</button>`).join('');
-  $('chat-ctx').textContent = S.sel < 0 ? 'Sobre la partida' : 'Sobre ' + J[S.sel].etiqueta;
+  $('chat-sug').innerHTML = sugerenciasChat().map(s => `<button type="button" class="sug" data-acc="preguntar" data-arg="${esc(s)}">${esc(s)}</button>`).join('');
+  $('pregunta').placeholder = 'Pregunta sobre ' + (S.sel < 0 ? 'tu partida' : J[S.sel].etiqueta) + '…';
   if(S.ultimoScroll !== S.sel){
     S.ultimoScroll = S.sel;
     const on = $('lista').querySelector('.jug.on');
@@ -875,19 +936,24 @@ document.addEventListener('click', e => {
     case 'error': errorRelativo(+arg); break;
     case 'revelar': g.revelado[S.sel] = true; g.revisados[S.sel] = true; guardar(); S.paso = 'mejor'; prepararPaso(); render(); break;
     case 'otra': if(S.vista && S.vista.tipo === 'intento'){ S.vista.jugadas = []; S.vista.paso = 0; render(); } break;
-    case 'linpaso': if(S.vista){ S.vista.paso = +arg; S.pick = null; render(); } break;
     case 'linpaso-mejor': if(!S.vista || S.vista.tipo !== 'mejor'){ S.paso = 'mejor'; prepararPaso(); } if(S.vista){ S.vista.paso = +arg; } render(); break;
     case 'linpaso-linea': if(!S.vista || S.vista.tipo !== 'linea'){ S.paso = 'sigue'; prepararPaso(); } if(S.vista){ S.vista.paso = +arg; } render(); break;
     case 'deshacer': if(S.vista && S.vista.paso){ S.vista.jugadas = S.vista.jugadas.slice(0, S.vista.paso - 1); S.vista.paso--; render(); } break;
     case 'jugar-sug': jugarUsuario(arg); break;
-    case 'esperar': if(S.vista){ S.vista.esperado = S.vista.esperado === arg ? null : arg; render(); } break;
     case 'comp': mostrarComparacion(arg); render(); break;
     case 'comp-idea': S.paso = 'comparar'; cargarCandidatas(S.sel); compararUci(arg); render(); break;
     case 'mi-jugada': { const d = datos(S.sel); S.vista = {tipo: 'comparar', titulo: 'Mueve una pieza para comparar con ' + d.j.etiqueta, fen0: d.j.fenAntes, jugadas: [], paso: 0, editable: false}; S.comp = null; render(); break; }
     case 'proposito': if(S.sel >= 0){ g.proposito[S.sel] = g.proposito[S.sel] === arg ? null : arg; guardar(); if(S.paso !== 'comparar'){ S.paso = 'comparar'; prepararPaso(); } render(); } break;
     case 'flecha': S.flechasQue[arg] = !S.flechasQue[arg]; render(); break;
-    case 'probar-aqui': { const fen = fenActual(); S.vista = {tipo: 'explorar', titulo: 'Probando tú desde ' + (S.sel < 0 ? 'el inicio' : J[S.sel].etiqueta), fen0: fen, jugadas: [], paso: 0, editable: true, esperado: null}; S.msgExp = `Le toca a las ${COLOR(turnoDe(fen))}: mueve sus piezas para comprobar la amenaza o buscar una defensa.`; render(); break; }
-    case 'preguntar': preguntar(arg); break;
+    case 'probar-aqui': {
+      // Si le toca al rival, primero juega su mejor respuesta: así el usuario mueve sus propias piezas.
+      const fen = fenActual(), f = fila(S.sel), ex = f && X.error(f);
+      const r = turnoDe(fen) === RIVAL && ex && ex.respuesta ? movDe(fen, ex.respuesta.from + ex.respuesta.to + (ex.respuesta.promotion || ''), 'motor') : null;
+      S.vista = {tipo: 'explorar', titulo: 'Probando tú desde ' + (S.sel < 0 ? 'el inicio' : J[S.sel].etiqueta), fen0: fen, jugadas: r ? [r] : [], paso: r ? 1 : 0, editable: true, esperado: null};
+      S.msgExp = {info: r ? `El rival responde ${r.etiqueta}. Ahora mueve tú: ¿puedes arreglarlo?` : `Le toca a las ${COLOR(turnoDe(fen))}: mueve una de sus piezas.`};
+      render(); break;
+    }
+    case 'preguntar': preguntar(arg, true); break;
     case 'no-era': S.menu = S.menu === +arg ? null : +arg; render(); break;
   }
 });
@@ -899,12 +965,9 @@ $('graf-wrap').addEventListener('click', e => {
   const k = Math.round((e.clientX - r.left) / r.width * J.length);
   seleccionar(Math.max(0, Math.min(J.length, k)) - 1);
 });
+$('nav').addEventListener('change', e => { if(e.target.id === 'meta' && S.vista){ S.vista.esperado = e.target.value || null; render(); $('meta').focus(); } });
+document.addEventListener('mouseover', e => senalar(e.target));
 $('ver-rival').addEventListener('change', e => { S.verRival = e.target.checked; render(); });
-$('exp-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const campo = $('exp-txt');
-  if(reproducir(campo.value)) campo.value = '';
-});
 $('chat').addEventListener('submit', e => { e.preventDefault(); const c = $('pregunta'); preguntar(c.value); c.value = ''; });
 $('pregunta').addEventListener('keydown', e => {
   if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('chat').requestSubmit(); }
@@ -923,8 +986,13 @@ document.addEventListener('keydown', e => {
   const resTxt = !res ? '' : res.includes('1/2') || res.includes('½') ? 'Tablas' : gano === YO ? 'Ganaste' : 'Perdiste';
   $('partida-info').innerHTML = `<span class="pi-vs"><b>${esc(nombreYo)}</b> <small>(${/^t[uú]$/i.test(nombreYo) ? '' : 'tú, '}${COLOR(YO)})</small> vs <b>${esc(nombreRival)}</b></span>
     <span class="pi-meta">${[P.ejemplo ? 'Partida de ejemplo' : P.fuente, resTxt, P.fecha].filter(Boolean).map(esc).join(' · ')}${P.url ? ` · <a href="${esc(P.url)}" target="_blank" rel="noopener">ver original</a>` : ''}</span>`;
-  $('j-arriba').innerHTML = `<span class="jp ${RIVAL}" aria-hidden="true">♚&#xFE0E;</span><b>${esc(nombreRival)}</b><small>rival · ${COLOR(RIVAL)}</small>`;
-  $('j-abajo').innerHTML = `<span class="jp ${YO}" aria-hidden="true">♚&#xFE0E;</span><b>${esc(nombreYo)}</b><small>tú · ${COLOR(YO)}</small>`;
+  // El color de la ficha dice quién lleva blancas y negras; «tú» solo hace falta si se ve un nombre de usuario.
+  const ficha = (id, color, nombre, yo) => {
+    $(id).classList.add(color); $(id).title = nombre;
+    $(id).innerHTML = `<span class="jp" aria-hidden="true">♚&#xFE0E;</span><b>${esc(nombre)}</b>${yo && nombre !== 'Tú' ? '<span class="j-tu">tú</span>' : ''}<span class="sr">${COLOR(color)}</span>`;
+  };
+  ficha('j-arriba', RIVAL, nombreRival, false);
+  ficha('j-abajo', YO, nombreYo, true);
   $('lista-cab').innerHTML = `<span>${YO === 'w' ? '<b>Blancas (tú)</b>' : 'Blancas'}</span><span>${YO === 'b' ? '<b>Negras (tú)</b>' : 'Negras'}</span>`;
 })();
 
@@ -944,14 +1012,30 @@ function sembrarPartida(){
     if(k < J.length && e.mejor){ const r = C.jugar(fen, e.mejor); if(r) sembrar(r.fen, e, (e.pv || []).slice(1)); }
   });
 }
+function abrirPrimerError(){ const f = misErrores()[0]; if(f){ S.sel = f.index; S.paso = 'que'; } }
 window.IAJ.app = {
+  // Para las pruebas con usuarios (rastreo.js): qué se está viendo, si ya se puede usar y volver al estado inicial.
+  listo: () => S.listo,
+  vista(){
+    const v = S.vista, j = S.sel < 0 ? null : J[S.sel];
+    const que = v && v.tipo === 'explorar' ? 'Probando una idea' : PASOS.find(p => p.id === S.paso).txt;
+    return {clave: [S.sel, S.paso, v ? v.tipo + (v.paso || 0) : '', fenActual().split(' ')[0]].join('|'),
+      nombre: que + (j ? ' · ' + j.etiqueta : ' · inicio') + (v && v.paso ? ' · paso ' + v.paso : '')};
+  },
+  paso: () => ({jugada: S.sel, paso: S.paso, probando: !!S.vista && S.vista.tipo === 'explorar', movio: !!S.vista && S.vista.jugadas.some(m => m.autor === 'tu')}),
+  reiniciar(){
+    g = {}; completar();
+    Object.assign(S, {sel: -1, paso: 'que', vista: null, pick: null, verRival: false, comp: 'tuya', flechasQue: {amenaza: true, real: true}, tocado: false, msgExp: '', ultimoScroll: null, menu: null});
+    $('ver-rival').checked = false; $('pregunta').value = '';
+    abrirPrimerError(); render();
+  },
   estado(t, progreso){ S.estado = t; if(progreso !== undefined) S.progreso = progreso; render(); },
   actualizarErrores(filas, estado, evals, listo){
     S.filas = filas; S.evals = evals || S.evals; S.listo = !!listo;
     if(listo) sembrarPartida();
     if(estado) S.estado = estado;
     // Al terminar, si el jugador no eligió nada, se abre su error más temprano.
-    if(listo && !S.tocado && S.sel < 0){ const f = misErrores()[0]; if(f){ S.sel = f.index; S.paso = 'que'; } }
+    if(listo && !S.tocado && S.sel < 0) abrirPrimerError();
     if(S.vista === null && S.paso !== 'que' && S.sel >= 0) prepararPaso();
     render();
   }

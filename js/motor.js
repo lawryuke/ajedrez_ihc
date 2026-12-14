@@ -2,25 +2,42 @@
 // Motor: Stockfish (WebAssembly) en un Web Worker. Las evaluaciones se hacen de a una, en cola.
 // Necesita abrirse desde un servidor local (http://); con file:// el navegador bloquea el worker.
 (function(){
+const SILENCIO = 15000;   // ms sin ninguna línea del motor para darlo por colgado
 class Motor{
   constructor(url){
-    this.oyentes = [];
+    this.url = url;
     this.cola = Promise.resolve();
-    this.worker = new Worker(url);
+    this.arrancar();
+  }
+  arrancar(){
+    if(this.worker) this.worker.terminate();
+    this.oyentes = [];
+    this.worker = new Worker(this.url);
     this.worker.onmessage = e => { const linea = String(e.data); this.oyentes.slice().forEach(f => f(linea)); };
     this.listo = this.enviar('uci', 'uciok').then(() => this.enviar('isready', 'readyok'));
+    this.listo.catch(() => {});
   }
-  // Envía un comando y espera la línea que empieza con `hasta`.
+  // Envía un comando y espera la línea que empieza con `hasta`. Falla si el motor se queda callado.
   enviar(cmd, hasta){
-    return new Promise(res => {
-      const f = l => { if(l.startsWith(hasta)){ this.oyentes = this.oyentes.filter(x => x !== f); res(l); } };
+    return new Promise((res, rej) => {
+      let reloj;
+      const fin = () => { clearTimeout(reloj); this.oyentes = this.oyentes.filter(x => x !== f); };
+      const esperar = () => { clearTimeout(reloj); reloj = setTimeout(() => { fin(); rej(new Error('El motor dejó de responder.')); }, SILENCIO); };
+      const f = l => { if(l.startsWith(hasta)){ fin(); res(l); } else esperar(); };
       this.oyentes.push(f);
+      esperar();
       this.worker.postMessage(cmd);
     });
   }
+  // Pone una tarea en la cola. Si el motor se cuelga, lo reinicia y la repite una vez.
+  encolar(tarea){
+    const p = this.cola.then(() => tarea().catch(e => { console.warn(e.message, 'Se reinicia.'); this.arrancar(); return tarea(); }));
+    this.cola = p.catch(() => {});
+    return p;
+  }
   // Evalúa una posición. Devuelve la evaluación en centipeones desde el lado de las blancas.
   evaluar(fen, profundidad){
-    const tarea = this.cola.then(async () => {
+    return this.encolar(async () => {
       await this.listo;
       let ultima = null;
       const f = l => { if(l.startsWith('info') && l.includes(' score ')) ultima = l; };
@@ -30,12 +47,10 @@ class Motor{
       this.oyentes = this.oyentes.filter(x => x !== f);
       return Motor.leer(ultima, fin, fen);
     });
-    this.cola = tarea.catch(() => {});
-    return tarea;
   }
   // Las n mejores jugadas de una posición (MultiPV), cada una con su evaluación y continuación.
   evaluarVarias(fen, profundidad, n){
-    const tarea = this.cola.then(async () => {
+    return this.encolar(async () => {
       await this.listo;
       const lineas = {};
       const f = l => { if(l.startsWith('info') && l.includes(' multipv ') && l.includes(' pv ')) lineas[+l.match(/ multipv (\d+)/)[1]] = l; };
@@ -48,8 +63,6 @@ class Motor{
       return Object.keys(lineas).map(Number).sort((a, b) => a - b)
         .map(k => Motor.leer(lineas[k], 'bestmove ' + lineas[k].split(' pv ')[1].trim().split(/\s+/)[0], fen));
     });
-    this.cola = tarea.catch(() => {});
-    return tarea;
   }
   static leer(info, fin, fen){
     const mueveBlancas = fen.split(' ')[1] === 'w';

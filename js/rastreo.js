@@ -5,28 +5,35 @@
 //   ?rastreo=raton    simulación: la posición del ratón hace de mirada (para probar sin cámara)
 //   ?rastreo=prueba   prueba de cámara: video, detección de la cara, distancia y punto de mirada en vivo (no graba)
 // Registra la mirada durante cada tarea, detecta fijaciones (algoritmo I-DT), calcula métricas por área de
-// interés (AOI) y muestra mapa de calor y recorrido. Los datos quedan en este navegador y se exportan a JSON/CSV.
+// interés (AOI), compara el tiempo y el camino con los esperados, y muestra mapa de calor y recorrido sobre la
+// pantalla que vio la persona. Los datos quedan en este navegador y se exportan a JSON, CSV y PNG.
+// Bibliotecas (se descargan al empezar): WebGazer.js (mirada), simpleheat (mapa de calor), modern-screenshot (pantallas).
 (function(){
 const param = new URLSearchParams(location.search).get('rastreo');
 if(param === null) return;
 const MODO = param === 'raton' ? 'raton' : 'camara';
 const PRUEBA = param === 'prueba';
 const WEBGAZER = 'https://cdn.jsdelivr.net/npm/webgazer@3.4.0/dist/webgazer.js';
-const CLAVE = 'iaj-rastreo-sesiones';
+const SIMPLEHEAT = 'https://cdn.jsdelivr.net/npm/simpleheat@1.0.0/simpleheat.js';
+const CAPTURA = 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js';
+const CLAVE = 'iaj-rastreo-sesiones-v2';
 const HZ = 30;                                     // muestras por segundo
+const TRAMO = 5000;                                // ms de cada tramo en la evolución temporal de una tarea
 const IDT = MODO === 'raton' ? {disp: 50, min: 120} : {disp: 120, min: 150};   // dispersión (px) y duración mínima (ms)
 
 // Áreas de interés. Se aceptan selectores de las dos versiones de la interfaz (v3 y v4); las que no existan se omiten.
 // El orden importa: una mirada se asigna a la primera AOI (la más específica) que la contiene.
 const AOIS = [
+  {id: 'consigna',    nombre: 'Texto de la tarea',    sel: ['#rastreo-ui .rz-barra']},   // no es parte de IAjedrez: no entra en los mapas
   {id: 'pasos',       nombre: 'Pestañas / pasos',     sel: ['#view-tabs', '.pasos']},
   {id: 'explicacion', nombre: 'Explicación',          sel: ['.rev', '#revision .paso', '#revision .bienv']},
   {id: 'errores',     nombre: 'Lista de errores',     sel: ['.results-table', '.err-progress', '#errores']},
   {id: 'leyenda',     nombre: 'Leyenda de flechas',   sel: ['#arrow-legend', '#leyenda']},
-  {id: 'navegacion',  nombre: 'Navegación ‹ ›',       sel: ['.board-controls', '#nav', '#modo']},
+  {id: 'probar',      nombre: 'Probar una idea',      sel: ['.exp-card', '.meta', '.deshacer']},
+  {id: 'navegacion',  nombre: 'Navegación ‹ ›',       sel: ['.board-controls', '#nav']},
+  {id: 'modo',        nombre: 'Barra sobre el tablero', sel: ['#modo']},
   {id: 'consulta',    nombre: 'Consulta / chat',      sel: ['#ask-form', '#chat']},
-  {id: 'probar',      nombre: 'Probar una idea',      sel: ['.exp-card']},
-  {id: 'tablero',     nombre: 'Tablero',              sel: ['#board', '#tablero']},
+  {id: 'tablero',     nombre: 'Tablero',              sel: ['#board', '#tablero .tablero']},
   {id: 'jugadas',     nombre: 'Lista de jugadas',     sel: ['#tree', '#lista']},
   {id: 'grafica',     nombre: 'Gráfico de la partida', sel: ['#graf-wrap']},
   {id: 'respuestas',  nombre: 'Resto del panel',      sel: ['#results', '#revision']},
@@ -34,18 +41,31 @@ const AOIS = [
 ];
 const NOMBRE_AOI = Object.fromEntries(AOIS.map(a => [a.id, a.nombre]));
 
-// Tareas: prueba de 5 segundos + las tres tareas del análisis jerárquico (docs/FEEDBACK_USABILIDAD.md).
+// Las tres tareas del análisis jerárquico. `esperado` es lo que debería pasar si la interfaz se entiende:
+//   segundos: tiempo que debería tomar la tarea (provisional: falta que el equipo haga las tareas y se mida)
+//   camino: áreas que debería mirar, en orden
+// `sub` son las subtareas del análisis jerárquico. Cada una termina cuando se cumple su condición `hasta`, y la última
+// con «Terminé». Donde solo se lee o se mira no hay una acción que marque el cambio: esas subtareas van juntas.
+const ERROR = 28;   // dama a b3, la jugada 15 de la partida de ejemplo
 const TAREAS = [
-  {id: 't0', titulo: 'Prueba de 5 segundos', texto: 'Mira la pantalla con atención. Se ocultará a los 5 segundos.', segundos: 5,
-    preguntas: ['¿Para qué sirve esta herramienta?', '¿Dónde buscarías los errores de tu partida?', '¿Qué recuerdas haber visto en el tablero?'],
-    objetivos: ['errores', 'tablero']},
-  {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Averigua por qué tu jugada 15. Db3 fue un error y qué hizo el rival después.', objetivos: ['errores', 'explicacion', 'tablero']},
-  {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: 'Compara 15. Db3 con otra jugada posible y decide cuál era mejor.', objetivos: ['explicacion', 'tablero']},
-  {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'Prueba en el tablero una idea tuya y comprueba qué pasa después.', objetivos: ['tablero', 'navegacion']}
+  {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Averigua por qué tu jugada 15 (dama a b3) fue un error y qué hizo el rival después.',
+    esperado: {segundos: 60, camino: ['errores', 'explicacion', 'tablero']},
+    sub: [{n: '1.1', txt: 'Elegir el error', hasta: e => e.jugada === ERROR},
+      {n: '1.2 y 1.3', txt: 'Entender el error y ver qué hizo el rival'}]},
+  {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: 'Compara tu jugada 15 (dama a b3) con otra jugada posible y decide cuál era mejor.',
+    esperado: {segundos: 80, camino: ['errores', 'pasos', 'explicacion', 'tablero']},
+    sub: [{n: '2.1', txt: 'Abrir la comparación', hasta: e => e.jugada === ERROR && e.paso === 'comparar'},
+      {n: '2.2', txt: 'Revisar las jugadas', hasta: e => e.jugada === ERROR && e.paso === 'comparar' && e.tarjeta},
+      {n: '2.3 y 2.4', txt: 'Verlas en el tablero y decidir'}]},
+  {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'En lugar de tu jugada 15 (dama a b3), prueba en el tablero una idea tuya y averigua qué respondería el rival.',
+    esperado: {segundos: 50, camino: ['errores', 'pasos', 'tablero', 'explicacion']},
+    sub: [{n: '3.1', txt: 'Preparar el tablero', hasta: e => e.jugada === ERROR && (e.paso === 'mejor' || e.probando)},
+      {n: '3.2', txt: 'Mover la pieza', hasta: e => e.jugada === ERROR && e.movio},
+      {n: '3.3', txt: 'Comprobar qué pasa'}]}
 ];
 
 // ---------- Estado ----------
-const R = {fase: 'inicio', participante: '', sesion: null, tarea: -1, grabando: false, inicio: 0, ultima: null, raton: null, timer: null, reloj: null, precision: null, rects: null, rectsT: 0};
+const R = {fase: 'inicio', participante: '', sesion: null, tarea: -1, grabando: false, inicio: 0, ultima: null, raton: null, timer: null, reloj: null, precision: null, rects: null, rectsT: 0, pantallas: [], vista: -1, vistaT: 0, guardando: null};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sesiones = () => { try{ return JSON.parse(localStorage.getItem(CLAVE) || '[]'); }catch(e){ return []; } };
 function guardarSesion(s){
@@ -56,12 +76,18 @@ function guardarSesion(s){
 }
 
 // ---------- AOI ----------
+// Parte de un elemento que se ve: lo que queda oculto al desplazar su panel no cuenta.
+function visible(el){
+  const r = el.getBoundingClientRect(), caja = el.parentElement && el.parentElement.closest(DESPLAZABLES.join(','));
+  if(!caja) return r;
+  const c = caja.getBoundingClientRect();
+  return {left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom)};
+}
 function rectsAOI(){
   const ahora = performance.now();
   if(R.rects && ahora - R.rectsT < 250) return R.rects;
   R.rects = AOIS.map(a => {
-    const els = a.sel.flatMap(s => [...document.querySelectorAll(s)]).filter(el => !el.closest('#rastreo-ui'));
-    const rs = els.map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+    const rs = a.sel.flatMap(s => [...document.querySelectorAll(s)]).map(visible).filter(r => r.right > r.left && r.bottom > r.top);
     return {id: a.id, rs};
   });
   R.rectsT = ahora;
@@ -71,8 +97,63 @@ function aoiEn(x, y){
   for(const a of rectsAOI()) if(a.rs.some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) return a.id;
   return x < 0 || y < 0 || x > innerWidth || y > innerHeight ? 'fuera' : 'otro';
 }
-// Foto de las AOI al terminar una tarea: sirve para dibujar el mapa sobre la distribución que tenía la pantalla.
-const fotoAOI = () => rectsAOI().flatMap(a => a.rs.map(r => ({id: a.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height)})));
+
+// ---------- Almacén de lo que ocupa mucho (IndexedDB): pantallas y muestras de la mirada ----------
+const db = new Promise((ok, mal) => { const r = indexedDB.open('iaj-rastreo', 1); r.onupgradeneeded = () => r.result.createObjectStore('cosas'); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+const enDB = async (modo, f) => { const d = await db; return new Promise((ok, mal) => { const r = f(d.transaction('cosas', modo).objectStore('cosas')); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); };
+const leer = k => enDB('readonly', o => o.get(k));
+const escribir = (k, v) => enDB('readwrite', o => o.put(v, k));
+const claves = pref => enDB('readonly', o => o.getAllKeys(IDBKeyRange.bound(pref, pref + '\uffff')));
+const borrarDe = async pref => { for(const k of await claves(pref)) await enDB('readwrite', o => o.delete(k)); };
+
+// ---------- Pantallas que vio la persona ----------
+// Cada pestaña, jugada o desplazamiento del panel es una pantalla distinta. Durante la tarea solo se copia el HTML
+// (unos 3 ms); la imagen se hace al terminar la sesión, porque tarda más de un segundo y congelaría la prueba.
+const PANEL = '#revision';
+const DESPLAZABLES = [PANEL, '#lista'];
+function copiarPantalla(){
+  const b = document.body.cloneNode(true);
+  b.querySelectorAll('script, dialog, style, #rastreo-ui, [id^="webgazer"]').forEach(x => x.remove());
+  return {html: b.innerHTML, scroll: DESPLAZABLES.map(q => (document.querySelector(q) || {}).scrollTop || 0)};
+}
+function verPantalla(){
+  const ahora = performance.now();
+  const v = IAJ.app.vista(), y = Math.round((document.querySelector(PANEL).scrollTop || 0) / 60);
+  const clave = v.clave + '|' + y;
+  let k = R.pantallas.findIndex(p => p.clave === clave);
+  if(k < 0) k = R.pantallas.push({clave, nombre: v.nombre + (y ? ' · panel desplazado' : '')}) - 1;
+  // Se actualiza cada medio segundo: Stockfish puede completar el texto sin que cambie la pantalla.
+  if(k !== R.vista || ahora - R.vistaT > 500){ R.pantallas[k].copia = copiarPantalla(); R.vista = k; R.vistaT = ahora; }
+  return k;
+}
+async function hacerImagen(copia, w, h){
+  const f = document.createElement('iframe');
+  f.style.cssText = `position:fixed;left:-99999px;top:0;border:0;width:${w}px;height:${h}px`;
+  const css = [...document.querySelectorAll('head link[rel=stylesheet]')].map(x => x.outerHTML).join('');
+  f.srcdoc = `<!doctype html><html lang="es"><head><base href="${location.origin + location.pathname}">${css}</head><body>${copia.html}</body></html>`;
+  try{
+    await new Promise(ok => { f.onload = ok; document.body.appendChild(f); });
+    const d = f.contentDocument;
+    await d.fonts.ready;
+    // La biblioteca no siempre respeta el desplazamiento: se sube el contenido con un margen.
+    DESPLAZABLES.forEach((q, i) => {
+      const el = d.querySelector(q);
+      if(el && copia.scroll[i]){ el.style.overflow = 'hidden'; el.insertAdjacentHTML('afterbegin', `<div style="height:0;margin-bottom:${-copia.scroll[i]}px"></div>`); }
+    });
+    return await modernScreenshot.domToBlob(d.documentElement, {width: w, height: h, scale: Math.max(1, devicePixelRatio || 1), type: 'image/jpeg', quality: .88, backgroundColor: '#f3f6fb'});
+  } finally { f.remove(); }
+}
+// Convierte en imagen las pantallas pendientes de una sesión. Si algo se interrumpe, se retoma al abrir los resultados.
+async function hacerImagenes(id, avance){
+  const s = sesiones().find(x => x.id === id), l = await claves(`html|${id}|`);
+  for(let i = 0; i < l.length; i++){
+    avance(i + 1, l.length);
+    const copia = await leer(l[i]);
+    try{ await escribir(l[i].replace('html|', 'img|'), await hacerImagen(copia, s.pantalla.w, s.pantalla.h)); }
+    catch(e){ console.warn('No se pudo hacer la imagen de una pantalla', e); continue; }
+    await enDB('readwrite', o => o.delete(l[i]));
+  }
+}
 
 // ---------- Captura de la mirada ----------
 function alMirar(x, y){
@@ -83,15 +164,42 @@ function alMirar(x, y){
   if(p && (R.fase === 'validacion' || R.fase === 'prueba')){ p.style.transform = `translate(${x}px,${y}px)`; }
   if(R.validando) R.validando.push([x, y]);
 }
+// Anota en qué momento termina cada subtarea. Si alguien se salta una, su tiempo queda en la siguiente.
+function marcarSubtarea(){
+  const t = R.sesion.tareas[R.tarea], sub = TAREAS[R.tarea].sub, e = {...IAJ.app.paso(), tarjeta: R.tarjeta};
+  for(let k = sub.length - 2; k >= t.cortes.length; k--) if(sub[k].hasta(e)){
+    while(t.cortes.length < k) t.cortes.push(null);
+    t.cortes.push(Math.round(performance.now() - R.inicio));
+    return;
+  }
+}
+// Duración de cada subtarea (null: se la saltó o no llegó). Suman el tiempo total de la tarea.
+function subtareas(t, sub){
+  let desde = 0;
+  return sub.map(({n, txt}, k) => {
+    const fin = k < t.cortes.length ? t.cortes[k] : k === t.cortes.length ? t.fin : null;
+    if(fin === null) return {n, txt, ms: null};
+    const ms = fin - desde; desde = fin;
+    return {n, txt, ms};
+  });
+}
 function muestrear(){
-  if(!R.grabando || !R.ultima) return;
+  if(!R.grabando) return;
+  marcarSubtarea();
+  const v = verPantalla();
+  if(!R.ultima) return;
   if(MODO === 'camara' && performance.now() - R.ultima.t > 500) return;   // sin cara detectada: no se inventan datos
   const tarea = R.sesion.tareas[R.tarea];
   const x = Math.round(R.ultima.x), y = Math.round(R.ultima.y);
-  tarea.muestras.push([Math.round(performance.now() - R.inicio), x, y, aoiEn(x, y)]);
+  tarea.muestras.push([Math.round(performance.now() - R.inicio), x, y, aoiEn(x, y), v]);
 }
 function cargarScript(src){
-  return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('No se pudo descargar WebGazer.js. Revisa tu conexión.')); document.head.appendChild(s); });
+  return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('No se pudo descargar ' + src.split('/npm/')[1].split('@')[0] + '. Revisa tu conexión.')); document.head.appendChild(s); });
+}
+let SimpleHeat = null;
+async function cargarBibliotecas(){
+  if(!window.modernScreenshot) await cargarScript(CAPTURA);
+  if(!SimpleHeat) try{ SimpleHeat = (await import(SIMPLEHEAT)).default; }catch(e){ throw new Error('No se pudo descargar simpleheat. Revisa tu conexión.'); }
 }
 async function iniciarCaptura(){
   if(MODO === 'raton'){
@@ -113,14 +221,16 @@ function fijaciones(muestras){
     let j = i;
     while(j + 1 < pts.length && pts[j + 1][0] - pts[i][0] < IDT.min) j++;
     if(j + 1 >= pts.length && pts[j][0] - pts[i][0] < IDT.min) break;
-    if(disp(i, j) <= IDT.disp){
-      while(j + 1 < pts.length && disp(i, j + 1) <= IDT.disp) j++;
+    // Si cambia la pantalla, empieza otra fijación: lo que se mira ya es otra cosa.
+    const misma = k => pts[k][4] === pts[i][4];
+    if(misma(j) && disp(i, j) <= IDT.disp){
+      while(j + 1 < pts.length && misma(j + 1) && disp(i, j + 1) <= IDT.disp) j++;
       const grupo = pts.slice(i, j + 1);
       const cuenta = {};
       grupo.forEach(m => cuenta[m[3]] = (cuenta[m[3]] || 0) + 1);
       out.push({t: grupo[0][0], d: grupo[grupo.length - 1][0] - grupo[0][0] + Math.round(1000 / HZ),
         x: Math.round(grupo.reduce((s, m) => s + m[1], 0) / grupo.length), y: Math.round(grupo.reduce((s, m) => s + m[2], 0) / grupo.length),
-        aoi: Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0]});
+        aoi: Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0], v: grupo[0][4]});
       i = j + 1;
     } else i++;
   }
@@ -143,8 +253,34 @@ function metricas(t){
   t.metricas = {
     duracion: t.fin - t.inicioRel, muestras: t.muestras.length, clics: t.clics.length,
     fijaciones: fx.length, fijMedia: fx.length ? Math.round(fx.reduce((s, f) => s + f.d, 0) / fx.length) : 0,
-    porAOI, recorrido: recorrido.slice(0, 15)
+    porAOI, recorrido
   };
+  t.metricas.camino = camino(recorrido, t.esperado.camino);
+}
+// Compara lo que miró con el camino esperado. Un paso está bien si miró esa área después del paso anterior.
+function camino(recorrido, esperado){
+  let desde = 0;
+  const pasos = esperado.map(a => {
+    const k = recorrido.indexOf(a, desde);
+    if(k >= 0){ desde = k + 1; return {a, estado: 'bien'}; }
+    return {a, estado: recorrido.includes(a) ? 'desorden' : 'no'};
+  });
+  return {pasos, bien: pasos.filter(p => p.estado === 'bien').length, extra: [...new Set(recorrido)].filter(a => a !== 'consigna' && !esperado.includes(a))};
+}
+
+// Evolución temporal: qué áreas miró y dónde hizo clic en cada tramo de la tarea.
+// Una fijación que cruza dos tramos reparte su duración entre ambos.
+function tramos(t){
+  const dur = t.metricas ? t.metricas.duracion : t.fin || 0;
+  const n = Math.max(1, Math.ceil((dur - 250) / TRAMO));   // un resto de menos de 250 ms se suma al último tramo
+  return Array.from({length: n}, (_, k) => {
+    const ini = k * TRAMO, fin = k === n - 1 ? dur : ini + TRAMO, areas = {};
+    (t.fijaciones || []).forEach(f => {
+      const d = Math.min(fin, f.t + f.d) - Math.max(ini, f.t);
+      if(d > 0) areas[f.aoi] = (areas[f.aoi] || 0) + d;
+    });
+    return {ini, fin, areas: Object.entries(areas).sort((a, b) => b[1] - a[1]), clics: (t.clics || []).filter(c => c[0] >= ini && (c[0] < fin || fin === dur))};
+  });
 }
 
 // ---------- Interfaz del rastreo ----------
@@ -155,6 +291,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #rastreo-ui *{box-sizing:border-box}
 #rastreo-ui button{font:inherit;cursor:pointer}
 .rz-capa{position:fixed;inset:0;background:#f5f7fb;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.rz-capa:has(.rz-res){align-items:flex-start}
 .rz-tarjeta{background:#fff;border:1px solid #dfe5ed;border-radius:16px;box-shadow:0 20px 60px #0b1c3526;padding:24px;max-width:620px;width:100%;display:flex;flex-direction:column;gap:12px}
 .rz-tarjeta h2{margin:0;font-size:20px}.rz-tarjeta p{margin:0}
 .rz-sub{color:#5d6d83;font-size:13px}
@@ -181,12 +318,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rz-tabla th,.rz-tabla td{border-bottom:1px solid #e8edf3;padding:5px 6px;text-align:left}
 .rz-tabla th{color:#5d6d83;font-weight:600}
 .rz-tabla tr.obj td:first-child{font-weight:700}
-.rz-tabla td.num{text-align:right;font-variant-numeric:tabular-nums}
+.rz-tabla td.num{font-variant-numeric:tabular-nums}
 .rz-res{max-width:980px}
 .rz-tarea{border:1px solid #e2e7ef;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .rz-chip{display:inline-block;background:#eaf1fe;color:#1446a8;border-radius:7px;padding:1px 7px;font-size:12px;margin:1px}
-.rz-lienzo{position:fixed;inset:0;pointer-events:auto}
-.rz-lienzo-barra{position:fixed;top:8px;right:8px;display:flex;gap:6px;pointer-events:auto}
+.rz-si{color:#166534}.rz-no{color:#b3261e}.rz-medio{color:#8a5a00}
+.rz-chip.rz-si{background:#e7f6ec}.rz-chip.rz-no{background:#fdecea}.rz-chip.rz-medio{background:#fff3d6}
+.rz-visor{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;padding:10px 14px;background:#dfe5ed}
+.rz-visor-barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rz-visor-barra [aria-pressed="true"]{background:#162c4e;color:#fff;border-color:#162c4e}
+.rz-visor-img{flex:1;min-height:0;display:flex;justify-content:center}
+.rz-visor-img canvas{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 #rastreo-aviso{color:#c0362c;font-size:13px}
 #webgazerVideoContainer{z-index:2147483600 !important;top:auto !important;bottom:16px !important;left:calc(30% - 160px) !important;border-radius:10px;overflow:hidden;box-shadow:0 6px 20px #0004;pointer-events:none}
 </style>`);
@@ -200,7 +342,7 @@ function pantallaInicio(){
   const n = sesiones().length;
   pintar(`<div class="rz-capa"><div class="rz-tarjeta">
     <h2>Prueba de rastreo ocular</h2>
-    <p>Vamos a registrar <b>dónde miras</b> mientras haces ${TAREAS.length} tareas cortas en IAjedrez. No hay respuestas correctas: evaluamos la interfaz, no a ti.</p>
+    <p>Vamos a registrar <b>dónde miras</b> mientras haces ${TAREAS.length} tareas cortas en IAjedrez, con una partida de ejemplo. No hay respuestas correctas: evaluamos la interfaz, no a ti.</p>
     <p class="rz-sub">${MODO === 'camara'
       ? 'Se usa tu cámara web con WebGazer.js. <b>El video se procesa en este navegador y no se guarda ni se envía</b>: solo se guardan coordenadas de la mirada. Siéntate a la distancia habitual, con buena luz de frente y sin moverte mucho.'
       : 'Modo simulación: la posición del ratón hace de mirada. Sirve para probar el procedimiento sin cámara.'}</p>
@@ -309,45 +451,47 @@ function crearSesion(){
   R.sesion = {id: Date.now().toString(36), participante: R.participante, modo: MODO, fecha: new Date().toISOString(),
     pantalla: {w: innerWidth, h: innerHeight}, precision: R.precision, pagina: location.pathname, tareas: []};
 }
+// Cada tarea empieza igual para todos: análisis terminado y la app en su estado inicial.
 function siguienteTarea(){
   R.tarea++;
   if(R.tarea >= TAREAS.length){ terminar(); return; }
   const T = TAREAS[R.tarea];
   R.fase = 'tarea-lista';
-  pintar(`<div class="rz-barra"><div><b>${esc(T.titulo)} · ${R.tarea + 1} de ${TAREAS.length}</b>${esc(T.texto)}</div><button class="rz-prim" data-rz="iniciar">Empezar</button></div>`);
+  IAJ.app.reiniciar();
+  pintar(`<div class="rz-barra"><div><b>${esc(T.titulo)} · ${R.tarea + 1} de ${TAREAS.length}</b>${esc(T.texto)}</div><button class="rz-prim" data-rz="iniciar" disabled>Preparando…</button></div>`);
+  const b = UI.querySelector('[data-rz="iniciar"]');
+  const listo = () => { if(!b.isConnected) return; if(IAJ.app.listo()){ b.disabled = false; b.textContent = 'Empezar'; } else setTimeout(listo, 300); };
+  listo();
 }
 function iniciarTarea(){
   const T = TAREAS[R.tarea];
-  const t = {id: T.id, titulo: T.titulo, texto: T.texto, objetivos: T.objetivos, muestras: [], clics: [], respuestas: [], seq: null, comentario: ''};
+  const t = {id: T.id, titulo: T.titulo, texto: T.texto, esperado: T.esperado, muestras: [], clics: [], cortes: [], seq: null, comentario: ''};
   R.sesion.tareas[R.tarea] = t;
+  IAJ.app.reiniciar();
+  R.pantallas = []; R.vista = -1; R.tarjeta = false;
   R.inicio = performance.now(); t.inicioRel = 0; R.grabando = true;
   R.timer = setInterval(muestrear, 1000 / HZ);
-  if(T.segundos){
-    pintar('');
-    setTimeout(() => detenerTarea(), T.segundos * 1000);
-    return;
-  }
   R.fase = 'tarea';
   pintar(`<div class="rz-barra"><div><b>${esc(T.titulo)} · ${R.tarea + 1} de ${TAREAS.length}</b>${esc(T.texto)}</div><span class="rz-rec"><i></i><span id="rz-reloj">0:00</span></span><button class="rz-prim" data-rz="termine">Terminé</button></div>`);
   R.reloj = setInterval(() => { const s = Math.floor((performance.now() - R.inicio) / 1000); const r = $('rz-reloj'); if(r) r.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 500);
 }
 function detenerTarea(){
   R.grabando = false; clearInterval(R.timer); clearInterval(R.reloj);
-  const t = R.sesion.tareas[R.tarea];
+  const t = R.sesion.tareas[R.tarea], id = R.sesion.id, pantallas = R.pantallas;
   t.fin = Math.round(performance.now() - R.inicio);
-  t.aois = fotoAOI();
+  marcarSubtarea();
+  t.subtareas = subtareas(t, TAREAS[R.tarea].sub);
   metricas(t);
+  // Solo se guardan las pantallas en las que la persona se detuvo a mirar.
+  const vistas = new Set(t.fijaciones.map(f => f.v));
+  t.pantallas = pantallas.map((p, k) => ({clave: p.clave, nombre: p.nombre, ms: t.fijaciones.filter(f => f.v === k).reduce((s, f) => s + f.d, 0)}));
+  const muestras = t.muestras; delete t.muestras;
   guardarSesion(R.sesion);
-  const T = TAREAS[R.tarea];
-  if(T.preguntas) pantallaPreguntas(T); else pantallaSEQ();
-}
-function pantallaPreguntas(T){
-  R.fase = 'preguntas';
-  pintar(`<div class="rz-capa"><div class="rz-tarjeta">
-    <h2>¿Qué viste?</h2><p class="rz-sub">Responde con tus palabras, sin volver a mirar la pantalla.</p>
-    ${T.preguntas.map((q, k) => `<label class="rz-sub" for="rz-q${k}">${esc(q)}</label><textarea id="rz-q${k}" class="rz-campo" rows="2"></textarea>`).join('')}
-    <div class="rz-fila"><button class="rz-prim" data-rz="respuestas">Siguiente</button></div>
-  </div></div>`);
+  pantallaSEQ();
+  R.guardando = (async () => {
+    await escribir(`muestras|${id}|${t.id}`, muestras);
+    for(const k of vistas) await escribir(`html|${id}|${t.id}|${k}`, pantallas[k].copia);
+  })().catch(e => console.warn('No se pudieron guardar las pantallas', e));
 }
 // Single Ease Question (1–7): una pregunta estándar de facilidad tras cada tarea.
 function pantallaSEQ(){
@@ -360,147 +504,270 @@ function pantallaSEQ(){
     <div class="rz-fila"><button class="rz-prim" data-rz="seq" disabled>Siguiente</button></div>
   </div></div>`);
 }
-function terminar(){
+async function terminar(){
   R.fase = 'fin';
   R.sesion.terminada = true;
   guardarSesion(R.sesion);
   if(MODO === 'camara' && window.webgazer){ try{ webgazer.end(); }catch(e){} }
-  pantallaResultados(R.sesion.id);
+  await R.guardando;
+  await abrirResultados(R.sesion.id);
+}
+// Antes de mostrar los resultados se terminan las imágenes pendientes.
+async function abrirResultados(id){
+  try{
+    await cargarBibliotecas();
+    for(const s of sesiones()) await hacerImagenes(s.id, (k, n) => pintar(`<div class="rz-capa"><div class="rz-tarjeta"><h2>¡Gracias! Ya terminaste.</h2><p class="rz-sub">Guardando las pantallas… ${k} de ${n}</p></div></div>`));
+  }catch(e){ console.warn(e); }
+  pantallaResultados(id);
 }
 
 // ---------- Resultados ----------
 const ms = v => v === undefined || v === null ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + ' s' : v + ' ms';
 function tablaTarea(t){
   const m = t.metricas || {porAOI: {}};
-  const filas = AOIS.filter(a => m.porAOI[a.id] || t.objetivos.includes(a.id)).map(a => {
+  const filas = AOIS.filter(a => m.porAOI[a.id] || t.esperado.camino.includes(a.id)).map(a => {
     const x = m.porAOI[a.id];
-    return `<tr class="${t.objetivos.includes(a.id) ? 'obj' : ''}"><td>${esc(a.nombre)}${t.objetivos.includes(a.id) ? ' ★' : ''}</td><td class="num">${x ? ms(x.ttff) : 'no la miró'}</td><td class="num">${x ? x.antes : '—'}</td><td class="num">${x ? x.n : 0}</td><td class="num">${x ? ms(x.permanencia) : '—'}</td><td class="num">${x ? x.visitas : 0}</td></tr>`;
+    return `<tr class="${t.esperado.camino.includes(a.id) ? 'obj' : ''}"><td>${esc(a.nombre)}${t.esperado.camino.includes(a.id) ? ' ★' : ''}</td><td class="num">${x ? ms(x.ttff) : 'no la miró'}</td><td class="num">${x ? x.antes : '—'}</td><td class="num">${x ? x.n : 0}</td><td class="num">${x ? ms(x.permanencia) : '—'}</td><td class="num">${x ? x.visitas : 0}</td></tr>`;
   }).join('');
-  return `<table class="rz-tabla"><thead><tr><th>Área (★ = la que la tarea necesita)</th><th>1.ª fijación</th><th>Fijaciones antes</th><th>Fijaciones</th><th>Permanencia</th><th>Visitas</th></tr></thead><tbody>${filas}</tbody></table>`;
+  return `<table class="rz-tabla"><thead><tr><th>Área (★ = parte del camino esperado)</th><th>1.ª fijación</th><th>Fijaciones antes</th><th>Fijaciones</th><th>Permanencia</th><th>Visitas</th></tr></thead><tbody>${filas}</tbody></table>`;
+}
+const nombreArea = a => NOMBRE_AOI[a] || (a === 'otro' ? 'Fuera de las áreas' : a);
+function tablaTramos(t, idSesion, k){
+  const filas = tramos(t).map((r, i) => `<tr><td>${r.ini / 1000}–${Math.round(r.fin / 1000)} s</td>
+    <td>${r.areas.length ? r.areas.map(([a, d]) => `<span class="rz-chip">${esc(nombreArea(a))} ${(d / 1000).toFixed(1)} s</span>`).join(' ') : 'sin fijaciones'}</td>
+    <td>${r.clics.length ? r.clics.map(c => esc(c[4])).join(' → ') : '—'}</td>
+    <td><button class="rz-sec" style="padding:3px 9px" data-ver="recorrido" data-s="${idSesion}" data-t="${k}" data-tramo="${i}">Ver</button></td></tr>`).join('');
+  return `<details><summary class="rz-sub" style="cursor:pointer">Evolución en el tiempo (tramos de ${TRAMO / 1000} s)</summary>
+    <table class="rz-tabla"><thead><tr><th>Tramo</th><th>Qué miró</th><th>Qué hizo (clics)</th><th>Recorrido</th></tr></thead><tbody>${filas}</tbody></table></details>`;
+}
+const seg = v => Math.round(v / 1000) + ' s';
+const dif = (real, esp) => { const d = Math.round(real / 1000 - esp); return d <= 0 ? '<span class="rz-si">dentro de lo esperado</span>' : `<span class="rz-no">${d} s más de lo esperado</span>`; };
+const seg1 = v => v === null || v === undefined ? '—' : (v / 1000).toFixed(1) + ' s';
+const htmlSub = t => t.subtareas ? `<div class="rz-sub">Subtareas: ${t.subtareas.map(x => `<span class="rz-chip">${esc(x.n)} ${esc(x.txt)}: <b>${x.ms === null ? 'no la hizo aparte' : seg1(x.ms)}</b></span>`).join(' → ')}</div>` : '';
+const ESTADO = {bien: ['rz-si', '✓', 'La miró en el orden esperado'], desorden: ['rz-medio', '↕', 'La miró, pero no en ese orden'], no: ['rz-no', '✗', 'No la miró']};
+function htmlCamino(c){
+  return `<div class="rz-sub">Camino esperado: ${c.pasos.map(p => `<span class="rz-chip ${ESTADO[p.estado][0]}" title="${ESTADO[p.estado][2]}">${ESTADO[p.estado][1]} ${esc(nombreArea(p.a))}</span>`).join(' → ')}
+    ${c.extra.length ? `<br>También miró: ${c.extra.map(a => esc(nombreArea(a))).join(', ')}` : ''}</div>`;
 }
 function pantallaResultados(idSesion){
   R.fase = 'resultados';
   const l = sesiones();
   const s = l.find(x => x.id === idSesion) || l[l.length - 1];
-  const otras = l.filter(x => x !== s);
+  const otras = l.filter(x => x !== s), grupo = s ? l.filter(x => x.modo === s.modo) : [];
   pintar(`<div class="rz-capa"><div class="rz-tarjeta rz-res">
     <div class="rz-fila" style="justify-content:space-between"><h2>Resultados · ${esc(s ? s.participante : '')}</h2><button class="rz-sec" data-rz="cerrar">Volver a IAjedrez</button></div>
     ${s ? `<p class="rz-sub">${esc(new Date(s.fecha).toLocaleString('es'))} · ${s.modo === 'camara' ? 'cámara web' : 'simulación con ratón'} · pantalla ${s.pantalla.w}×${s.pantalla.h}${s.precision !== null && s.precision !== undefined ? ` · precisión ≈ ${s.precision} px` : ''}</p>
     ${s.tareas.filter(Boolean).map((t, k) => `<section class="rz-tarea">
-      <div class="rz-fila" style="justify-content:space-between"><b>${esc(t.titulo)}</b><span class="rz-sub">${t.metricas ? `${ms(t.metricas.duracion)} · ${t.metricas.fijaciones} fijaciones (media ${ms(t.metricas.fijMedia)}) · ${t.metricas.clics} clics` : ''}${t.seq ? ` · facilidad ${t.seq}/7` : ''}</span></div>
-      ${t.metricas && t.metricas.recorrido.length ? `<div class="rz-sub">Recorrido: ${t.metricas.recorrido.map(a => `<span class="rz-chip">${esc(NOMBRE_AOI[a] || a)}</span>`).join(' → ')}</div>` : ''}
+      <div class="rz-fila" style="justify-content:space-between"><b>${esc(t.titulo)}</b><span class="rz-sub">${t.metricas ? `<b>${seg(t.metricas.duracion)}</b> (esperado ${t.esperado.segundos} s: ${dif(t.metricas.duracion, t.esperado.segundos)}) · ${t.metricas.fijaciones} fijaciones (media ${ms(t.metricas.fijMedia)}) · ${t.metricas.clics} clics` : ''}${t.seq ? ` · facilidad ${t.seq}/7` : ''}</span></div>
+      ${htmlSub(t)}
+      ${t.metricas ? htmlCamino(t.metricas.camino) : ''}
       ${tablaTarea(t)}
-      ${t.respuestas && t.respuestas.length ? `<div class="rz-sub">${t.respuestas.map(r => `<div><b>${esc(r.q)}</b> ${esc(r.a) || '—'}</div>`).join('')}</div>` : ''}
+      ${tablaTramos(t, s.id, k)}
       ${t.comentario ? `<div class="rz-sub"><b>Comentario:</b> ${esc(t.comentario)}</div>` : ''}
       <div class="rz-fila"><button class="rz-sec" data-ver="calor" data-s="${s.id}" data-t="${k}">Ver mapa de calor</button><button class="rz-sec" data-ver="recorrido" data-s="${s.id}" data-t="${k}">Ver recorrido</button></div>
     </section>`).join('')}` : '<p>No hay sesiones guardadas.</p>'}
-    ${l.length > 1 ? resumenGrupo(l) : ''}
+    ${grupo.length > 1 ? resumenGrupo(grupo) : ''}
     <div class="rz-fila">
-      <button class="rz-prim" data-rz="json">Exportar todo (JSON)</button><button class="rz-sec" data-rz="csv">Exportar métricas (CSV)</button>
+      <button class="rz-prim" data-rz="imagenes">Descargar todos los mapas (PNG)</button><button class="rz-sec" data-rz="csv-tiempos">Exportar tiempos (CSV)</button><button class="rz-sec" data-rz="json">Copia de todo (JSON)</button><button class="rz-sec" data-rz="csv">Exportar métricas (CSV)</button><button class="rz-sec" data-rz="csv-tramos">Exportar tramos (CSV)</button>
       ${otras.length ? `<select class="rz-campo" style="width:auto" id="rz-otra"><option value="">Ver otra sesión…</option>${otras.map(o => `<option value="${o.id}">${esc(o.participante)} · ${esc(new Date(o.fecha).toLocaleDateString('es'))}</option>`).join('')}</select>` : ''}
-      <button class="rz-sec" data-rz="nueva">Nueva sesión</button><button class="rz-sec" data-rz="borrar">Borrar todo</button>
+      <button class="rz-sec" data-rz="nueva">Nuevo participante</button>${s ? `<button class="rz-sec" data-rz="borrar-una" data-s="${s.id}">Borrar esta sesión</button>` : ''}<button class="rz-sec" data-rz="borrar">Borrar todo</button>
     </div>
-    <p class="rz-sub">El mapa se dibuja sobre la pantalla actual con el contorno de las áreas como estaban al terminar la tarea. Mirar no es entender: compara con las respuestas y la facilidad declarada.</p>
+    <p id="rastreo-aviso" hidden></p>
+    <p class="rz-sub">Los mapas se dibujan sobre la pantalla que vio cada persona. La cámara web es aproximada: indica la zona, no la palabra. Mirar no es entender: compara con el tiempo y la facilidad declarada.</p>
   </div></div>`);
   const sel = $('rz-otra');
   if(sel) sel.addEventListener('change', e => { if(e.target.value) pantallaResultados(e.target.value); });
 }
-// Promedios entre participantes: tiempo hasta la primera fijación en las áreas que cada tarea necesita.
+// Comparación entre participantes: tiempo de cada uno, camino esperado y mapa de calor del grupo.
 function resumenGrupo(l){
-  const filas = TAREAS.map(T => {
-    const ts = l.map(s => s.tareas.find(t => t && t.id === T.id)).filter(t => t && t.metricas);
-    if(!ts.length) return '';
-    return T.objetivos.map(a => {
-      const v = ts.map(t => t.metricas.porAOI[a]).filter(Boolean);
-      const media = v.length ? Math.round(v.reduce((s, x) => s + x.ttff, 0) / v.length) : null;
-      const seq = ts.filter(t => t.seq).map(t => t.seq);
-      return `<tr><td>${esc(T.titulo)}</td><td>${esc(NOMBRE_AOI[a])}</td><td class="num">${v.length} de ${ts.length}</td><td class="num">${ms(media)}</td><td class="num">${seq.length ? (seq.reduce((s, x) => s + x, 0) / seq.length).toFixed(1) : '—'}</td></tr>`;
+  const datos = TAREAS.map(T => ({T, ts: l.map(s => s.tareas.find(t => t && t.id === T.id && t.metricas) || null)}));
+  const prom = v => v.reduce((a, b) => a + b, 0) / v.length;
+  const tiempos = datos.map(({T, ts}) => {
+    const v = ts.filter(Boolean).map(t => t.metricas.duracion), seq = ts.filter(t => t && t.seq).map(t => t.seq);
+    const bien = x => x / 1000 <= T.esperado.segundos;
+    return `<tr><td>${esc(T.titulo)}</td><td class="num">${T.esperado.segundos} s</td>${ts.map(t => t ? `<td class="num ${bien(t.metricas.duracion) ? 'rz-si' : 'rz-no'}">${seg(t.metricas.duracion)}</td>` : '<td class="num">—</td>').join('')}<td class="num"><b>${v.length ? seg(prom(v)) : '—'}</b></td><td class="num">${v.filter(bien).length} de ${v.length}</td><td class="num">${seq.length ? prom(seq).toFixed(1) : '—'}</td></tr>` + T.sub.map((x, k) => {
+      const w = ts.map(t => t && t.subtareas ? t.subtareas[k].ms : null), hay = w.filter(y => y !== null);
+      return `<tr><td style="padding-left:18px">${esc(x.n)} ${esc(x.txt)}</td><td></td>${w.map(y => `<td class="num">${seg1(y)}</td>`).join('')}<td class="num">${hay.length ? seg1(prom(hay)) : '—'}</td><td></td><td></td></tr>`;
     }).join('');
   }).join('');
-  return `<section class="rz-tarea"><b>Resumen de ${l.length} participantes</b><table class="rz-tabla"><thead><tr><th>Tarea</th><th>Área necesaria</th><th>La miraron</th><th>1.ª fijación (media)</th><th>Facilidad media</th></tr></thead><tbody>${filas}</tbody></table></section>`;
+  const caminos = datos.map(({T, ts}) => {
+    const c = ts.filter(Boolean).map(t => t.metricas.camino);
+    return `<tr><td>${esc(T.titulo)}</td><td>${T.esperado.camino.map((a, k) => `<span class="rz-chip">${esc(NOMBRE_AOI[a])}: ${c.filter(x => x.pasos[k] && x.pasos[k].estado !== 'no').length} de ${c.length}</span>`).join(' → ')}</td><td class="num">${c.filter(x => x.bien === x.pasos.length).length} de ${c.length}</td><td><button class="rz-sec" style="padding:3px 9px" data-grupo="${T.id}" data-s="${l[0].id}">Ver</button></td></tr>`;
+  }).join('');
+  return `<section class="rz-tarea"><b>Grupo · ${l.length} participantes</b>
+    <table class="rz-tabla"><thead><tr><th>Tiempo</th><th>Esperado</th>${l.map(s => `<th>${esc(s.participante)}</th>`).join('')}<th>Promedio</th><th>A tiempo</th><th>Facilidad (1–7)</th></tr></thead><tbody>${tiempos}</tbody></table>
+    <table class="rz-tabla"><thead><tr><th>Camino</th><th>Cuántos miraron cada área</th><th>En el orden esperado</th><th>Mapa del grupo</th></tr></thead><tbody>${caminos}</tbody></table></section>`;
 }
 
-// Mapa de calor (fijaciones ponderadas por duración) o recorrido numerado, sobre la pantalla.
-function dibujar(tipo, idSesion, k){
-  const s = sesiones().find(x => x.id === idSesion);
-  const t = s && s.tareas[k];
-  if(!t) return;
-  const sx = innerWidth / s.pantalla.w, sy = innerHeight / s.pantalla.h;
-  const fx = (t.fijaciones || []).map(f => ({...f, x: f.x * sx, y: f.y * sy}));
-  pintar(`<canvas class="rz-lienzo" id="rz-lienzo"></canvas><div class="rz-lienzo-barra"><span class="rz-sec" style="cursor:default">${esc(t.titulo)} · ${tipo === 'calor' ? 'mapa de calor' : 'recorrido'} · ${fx.length} fijaciones</span><button class="rz-prim" data-rz="volver-res" data-s="${idSesion}">Cerrar</button></div>`);
-  const cv = $('rz-lienzo'), dpr = devicePixelRatio || 1;
-  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
-  const c = cv.getContext('2d');
-  c.scale(dpr, dpr);
-  c.fillStyle = 'rgba(10,20,40,.35)'; c.fillRect(0, 0, innerWidth, innerHeight);
-  (t.aois || []).forEach(a => {
-    c.strokeStyle = 'rgba(255,255,255,.8)'; c.setLineDash([6, 4]); c.lineWidth = 1.5;
-    c.strokeRect(a.x * sx, a.y * sy, a.w * sx, a.h * sy);
-    c.setLineDash([]); c.fillStyle = '#fff'; c.font = '600 11px system-ui';
-    c.fillText(NOMBRE_AOI[a.id] || a.id, a.x * sx + 5, a.y * sy + 14);
+// ---------- Mapas ----------
+// Junta las fijaciones de una o varias sesiones por pantalla. Cada persona pesa lo mismo: se usa la parte de su
+// tiempo que dedicó a cada punto, para que quien más demoró no tape a los demás.
+function reunir(lista, idTarea, filtro){
+  const grupos = new Map(), fx = [];
+  lista.forEach(s => {
+    const t = s.tareas.find(x => x && x.id === idTarea);
+    if(!t || !t.fijaciones) return;
+    const enApp = t.fijaciones.filter(f => f.aoi !== 'consigna');
+    const total = enApp.reduce((a, f) => a + f.d, 0) || 1;
+    enApp.forEach((f, i) => {
+      const p = t.pantallas[f.v];
+      if(!p || (filtro && !filtro(f))) return;
+      const g = grupos.get(p.clave) || {clave: p.clave, nombre: p.nombre, ms: 0, img: `img|${s.id}|${t.id}|${f.v}`};
+      g.ms += f.d; grupos.set(p.clave, g);
+      fx.push({...f, n: i + 1, clave: p.clave, x: f.x / s.pantalla.w, y: f.y / s.pantalla.h, peso: f.d / total});
+    });
   });
-  if(tipo === 'calor'){
-    const w = innerWidth, h = innerHeight, cap = document.createElement('canvas');
-    cap.width = w; cap.height = h;
-    const g = cap.getContext('2d');
-    const max = Math.max(1, ...fx.map(f => f.d));
-    fx.forEach(f => {
-      const r = 70, gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
-      gr.addColorStop(0, `rgba(0,0,0,${Math.min(1, .25 + f.d / max * .55)})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, r, 0, 7); g.fill();
-    });
-    const img = g.getImageData(0, 0, w, h), d = img.data;
-    let tope = 1;
-    for(let i = 3; i < d.length; i += 4) tope = Math.max(tope, d[i]);
-    for(let i = 0; i < d.length; i += 4){
-      const v = d[i + 3] / tope;
-      if(!v){ continue; }
-      // azul → verde → amarillo → rojo
-      const col = v < .33 ? [30, 90 + v * 450, 255] : v < .66 ? [(v - .33) * 770, 240, 255 - (v - .33) * 770] : [255, 240 - (v - .66) * 700, 0];
-      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = Math.min(220, 60 + v * 200);
-    }
-    g.putImageData(img, 0, 0);
-    c.drawImage(cap, 0, 0, w, h);
-  } else {
-    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5;
-    c.beginPath(); fx.forEach((f, i) => i ? c.lineTo(f.x, f.y) : c.moveTo(f.x, f.y)); c.stroke();
-    fx.forEach((f, i) => {
-      const r = Math.max(9, Math.min(34, Math.sqrt(f.d) * .9));
-      c.fillStyle = i === 0 ? 'rgba(34,197,94,.85)' : 'rgba(29,95,214,.75)';
+  return {fx, pantallas: [...grupos.values()].sort((a, b) => b.ms - a.ms)};
+}
+// Devuelve un lienzo con la pantalla y, encima, el mapa de calor o el recorrido numerado.
+async function componer(tipo, datos, clave){
+  const fondo = clave ? datos.pantallas.find(p => p.clave === clave) : datos.pantallas[0];
+  const fx = clave ? datos.fx.filter(f => f.clave === clave) : datos.fx;
+  const blob = fondo && await leer(fondo.img);
+  const img = blob ? await createImageBitmap(blob) : null;
+  const cv = document.createElement('canvas');
+  const w = img ? img.width : innerWidth, h = img ? img.height : innerHeight, e = w / 1536, pie = Math.round(34 * e);
+  cv.width = w; cv.height = h + pie;                    // el pie lleva la clave de colores, sin tapar la pantalla
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, h, w, pie);
+  const texto = (t, x) => { c.fillStyle = '#15233a'; c.font = `600 ${13 * e}px system-ui`; c.textAlign = 'start'; c.textBaseline = 'middle'; c.fillText(t, x, h + pie / 2); return x + c.measureText(t).width; };
+  if(img) c.drawImage(img, 0, 0); else { c.fillStyle = '#e8edf3'; c.fillRect(0, 0, w, h); }
+  const pts = fx.map(f => ({...f, x: f.x * w, y: f.y * h}));
+  if(tipo === 'calor' && pts.length){
+    await cargarBibliotecas();
+    const r = 62 * e, capa = document.createElement('canvas');
+    capa.width = w; capa.height = h;
+    // El rojo es el punto donde se juntó más tiempo de mirada.
+    const tope = Math.max(...pts.map(a => pts.reduce((s, b) => s + (Math.hypot(a.x - b.x, a.y - b.y) < r * .6 ? b.peso : 0), 0)));
+    new SimpleHeat(capa).radius(r * .55, r * .6).data(pts.map(f => [f.x, f.y, f.peso]))
+      .max(tope * .62).draw(.12);             // el difuminado baja el centro: se compensa para que el máximo llegue al rojo
+    c.globalAlpha = .85; c.drawImage(capa, 0, 0); c.globalAlpha = 1;
+    const x = texto('Menos tiempo', 14 * e) + 10 * e, g = c.createLinearGradient(x, 0, x + 160 * e, 0);
+    [[0, 'blue'], [.33, 'cyan'], [.5, 'lime'], [.67, 'yellow'], [1, 'red']].forEach(([p, col]) => g.addColorStop(p, col));
+    c.fillStyle = g; c.fillRect(x, h + pie / 2 - 7 * e, 160 * e, 14 * e);
+    texto('Más tiempo mirando', x + 170 * e);
+  } else if(pts.length){
+    c.fillStyle = 'rgba(15,25,45,.22)'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#1d4ed8'; c.lineWidth = 2 * e; c.globalAlpha = .75;
+    c.beginPath(); pts.forEach((f, i) => i ? c.lineTo(f.x, f.y) : c.moveTo(f.x, f.y)); c.stroke(); c.globalAlpha = 1;
+    pts.forEach((f, i) => {
+      const r = Math.max(11, Math.min(34, Math.sqrt(f.d) * .9)) * e;
+      c.fillStyle = i === 0 ? 'rgba(21,128,61,.9)' : i === pts.length - 1 ? 'rgba(185,28,28,.9)' : 'rgba(29,78,216,.78)';
       c.beginPath(); c.arc(f.x, f.y, r, 0, 7); c.fill();
-      c.strokeStyle = '#fff'; c.stroke();
-      c.fillStyle = '#fff'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(String(i + 1), f.x, f.y);
+      c.strokeStyle = '#fff'; c.lineWidth = 1.5 * e; c.stroke();
+      c.fillStyle = '#fff'; c.font = `700 ${12 * e}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(f.n), f.x, f.y);
     });
-    c.textAlign = 'start'; c.textBaseline = 'alphabetic';
+    let x = 14 * e;
+    [['rgba(21,128,61,.9)', 'Primera mirada'], ['rgba(185,28,28,.9)', 'Última'], ['rgba(29,78,216,.78)', 'Orden en que miró; más grande = más tiempo']].forEach(([col, t]) => {
+      c.fillStyle = col; c.beginPath(); c.arc(x + 7 * e, h + pie / 2, 7 * e, 0, 7); c.fill();
+      x = texto(t, x + 20 * e) + 22 * e;
+    });
   }
+  return {cv, n: pts.length, sinFondo: !img};
+}
+// Visor: M = {tipo, sesion, ids (sesiones), tarea, titulo, tramo, clave}
+async function verMapa(M){
+  R.mapa = M;
+  const l = sesiones().filter(s => M.ids.includes(s.id)), t = l[0].tareas.find(x => x && x.id === M.tarea);
+  const r = M.tramo === undefined ? null : tramos(t)[M.tramo];
+  const datos = reunir(l, M.tarea, r && (f => f.t < r.fin && f.t + f.d > r.ini));
+  const {cv, n, sinFondo} = await componer(M.tipo, datos, M.clave);
+  pintar(`<div class="rz-capa rz-visor"><div class="rz-visor-barra"><b>${esc(M.titulo)}${r ? ` · ${r.ini / 1000}–${Math.round(r.fin / 1000)} s` : ''}</b>
+    ${M.ids.length > 1 ? '' : `<span class="rz-fila"><button class="rz-sec" data-mapa="calor" aria-pressed="${M.tipo === 'calor'}">Mapa de calor</button><button class="rz-sec" data-mapa="recorrido" aria-pressed="${M.tipo === 'recorrido'}">Recorrido</button></span>`}
+    <select class="rz-campo" id="rz-pantalla" aria-label="Pantalla" style="width:auto;max-width:380px"><option value="">Toda la tarea (sobre la pantalla más vista)</option>${datos.pantallas.map(p => `<option value="${esc(p.clave)}" ${p.clave === M.clave ? 'selected' : ''}>${esc(p.nombre)} (${(p.ms / 1000).toFixed(1)} s)</option>`).join('')}</select>
+    <span class="rz-sub">${n ? n + ' fijaciones' : 'No hay fijaciones'}${sinFondo ? ' · sin imagen de la pantalla' : ''}</span>
+    <button class="rz-prim" data-rz="bajar-mapa">Descargar PNG</button><button class="rz-sec" data-rz="volver-res" data-s="${M.sesion}">Cerrar</button></div><div class="rz-visor-img"></div></div>`);
+  UI.querySelector('.rz-visor-img').appendChild(cv);
+  R.lienzo = cv;
+  $('rz-pantalla').addEventListener('change', e => verMapa({...M, clave: e.target.value || undefined}));
+}
+const nombreArchivo = M => [M.ids.length > 1 ? 'grupo' : sesiones().find(s => s.id === M.ids[0]).participante, M.tarea.replace('t', 'tarea'), M.tipo, M.tramo === undefined ? '' : 'tramo' + (M.tramo + 1), M.clave ? 'pantalla' : ''].filter(Boolean).join('_').replace(/[^\w-]+/g, '-') + '.png';
+const aPNG = cv => new Promise(ok => cv.toBlob(ok, 'image/png'));
+async function bajarTodos(){
+  const l = sesiones(), lista = [];
+  for(const modo of new Set(l.map(s => s.modo))){
+    const g = l.filter(s => s.modo === modo);
+    for(const T of TAREAS){
+      g.forEach(s => ['calor', 'recorrido'].forEach(tipo => lista.push({tipo, ids: [s.id], tarea: T.id})));
+      if(g.length > 1) lista.push({tipo: 'calor', ids: g.map(s => s.id), tarea: T.id});
+    }
+  }
+  let k = 0;
+  for(const M of lista){
+    aviso(`Preparando ${++k} de ${lista.length}…`);
+    const datos = reunir(l.filter(s => M.ids.includes(s.id)), M.tarea);
+    if(!datos.fx.length) continue;
+    descargar(nombreArchivo(M), await aPNG((await componer(M.tipo, datos)).cv));
+    await new Promise(ok => setTimeout(ok, 250));
+  }
+  aviso('Listo. Si el navegador pregunta, permite descargar varios archivos.');
 }
 
 function descargar(nombre, texto, tipo){
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([texto], {type: tipo}));
+  a.href = URL.createObjectURL(texto instanceof Blob ? texto : new Blob(['\ufeff' + texto], {type: tipo}));
   a.download = nombre; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function csv(){
   const cab = ['participante','modo','fecha','precision_px','tarea','aoi','objetivo','ttff_ms','fijaciones_antes','fijaciones','permanencia_ms','visitas','duracion_tarea_ms','facilidad_seq'];
   const filas = [cab.join(',')];
   sesiones().forEach(s => s.tareas.filter(t => t && t.metricas).forEach(t => {
-    const ids = new Set([...Object.keys(t.metricas.porAOI), ...t.objetivos]);
+    const ids = new Set([...Object.keys(t.metricas.porAOI), ...t.esperado.camino]);
     ids.forEach(a => {
       const x = t.metricas.porAOI[a];
-      filas.push([s.participante, s.modo, s.fecha, s.precision ?? '', t.id, a, t.objetivos.includes(a) ? 1 : 0, x ? x.ttff : '', x ? x.antes : '', x ? x.n : 0, x ? x.permanencia : 0, x ? x.visitas : 0, t.metricas.duracion, t.seq ?? '']
+      filas.push([s.participante, s.modo, s.fecha, s.precision ?? '', t.id, a, t.esperado.camino.includes(a) ? 1 : 0, x ? x.ttff : '', x ? x.antes : '', x ? x.n : 0, x ? x.permanencia : 0, x ? x.visitas : 0, t.metricas.duracion, t.seq ?? '']
         .map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(','));
     });
   }));
   return filas.join('\n');
 }
 
+function csvTramos(){
+  const filas = ['participante,modo,tarea,tramo_inicio_s,tramo_fin_s,area,permanencia_ms,clics'];
+  const celda = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  sesiones().forEach(s => s.tareas.filter(t => t && t.metricas).forEach(t => tramos(t).forEach(r => {
+    const perm = Object.fromEntries(r.areas);
+    new Set([...Object.keys(perm), ...r.clics.map(c => c[3])]).forEach(a => filas.push([s.participante, s.modo, t.id, r.ini / 1000, (r.fin / 1000).toFixed(1), a, perm[a] || 0, r.clics.filter(c => c[3] === a).length].map(celda).join(',')));
+  })));
+  return filas.join('\n');
+}
+
+const celdaCSV = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+function csvTiempos(){
+  const filas = ['participante,modo,tarea,esperado_s,real_s,diferencia_s,camino_en_orden,camino_total,clics,facilidad_1_7,comentario,subtarea_1_s,subtarea_2_s,subtarea_3_s'];
+  sesiones().forEach(s => s.tareas.filter(t => t && t.metricas).forEach(t => {
+    const m = t.metricas, r = m.duracion / 1000;
+    filas.push([s.participante, s.modo, t.titulo, t.esperado.segundos, r.toFixed(1), (r - t.esperado.segundos).toFixed(1), m.camino.bien, m.camino.pasos.length, m.clics, t.seq ?? '', t.comentario, ...[0, 1, 2].map(k => { const x = (t.subtareas || [])[k]; return x && x.ms !== null ? (x.ms / 1000).toFixed(1) : ''; })].map(celdaCSV).join(','));
+  }));
+  return filas.join('\n');
+}
+// Copia completa: métricas, muestras de la mirada e imágenes de las pantallas.
+async function copiaTotal(){
+  const extra = {}, url = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+  for(const k of await claves('')){ const v = await leer(k); extra[k] = v instanceof Blob ? await url(v) : v; }
+  return JSON.stringify({sesiones: sesiones(), extra});
+}
+
 // ---------- Eventos ----------
+// Nombre de lo que se pulsó, para contar la tarea como una lista de acciones.
+const aoiDe = el => (AOIS.find(a => a.sel.some(q => el.closest(q))) || {id: 'otro'}).id;
+function queEs(el){
+  const sq = el.closest('[data-sq]');
+  if(sq) return 'casilla ' + sq.dataset.sq;
+  const b = el.closest('button, a, label, select, textarea, [data-acc]');
+  if(!b) return nombreArea(aoiDe(el));
+  const t = (b.id === 'pregunta' ? 'caja de preguntas' : b.innerText || b.getAttribute('aria-label') || b.title || '').replace(/[\uFE0E\uFE0F]/g, '').replace(/\s+/g, ' ').trim();
+  return '«' + (t.length > 40 ? t.slice(0, 39) + '…' : t || nombreArea(aoiDe(b))) + '»';
+}
 document.addEventListener('click', e => {
   if(R.grabando && !e.target.closest('#rastreo-ui')){
     const t = R.sesion.tareas[R.tarea];
-    t.clics.push([Math.round(performance.now() - R.inicio), e.clientX, e.clientY, aoiEn(e.clientX, e.clientY)]);
+    t.clics.push([Math.round(performance.now() - R.inicio), e.clientX, e.clientY, aoiEn(e.clientX, e.clientY), queEs(e.target)]);
+    if(e.target.closest('.cj, [data-acc="mover"]') && IAJ.app.paso().paso === 'comparar') R.tarjeta = true;
+    // Importar otra partida cambiaría la prueba: se anota el clic, pero no se abre.
+    if(e.target.closest('[data-importar]')) e.stopImmediatePropagation();
   }
 }, true);
 UI.addEventListener('click', async e => {
@@ -521,14 +788,26 @@ UI.addEventListener('click', async e => {
     return;
   }
   const ver = e.target.closest('[data-ver]');
-  if(ver){ dibujar(ver.dataset.ver, ver.dataset.s, +ver.dataset.t); return; }
+  if(ver){
+    const ses = sesiones().find(x => x.id === ver.dataset.s), t = ses.tareas.filter(Boolean)[+ver.dataset.t];
+    verMapa({tipo: ver.dataset.ver, sesion: ses.id, ids: [ses.id], tarea: t.id, titulo: ses.participante + ' · ' + t.titulo, tramo: ver.dataset.tramo === undefined ? undefined : +ver.dataset.tramo});
+    return;
+  }
+  const gr = e.target.closest('[data-grupo]');
+  if(gr){
+    const l = sesiones(), modo = l.find(x => x.id === gr.dataset.s).modo, g = l.filter(x => x.modo === modo);
+    verMapa({tipo: 'calor', sesion: gr.dataset.s, ids: g.map(x => x.id), tarea: gr.dataset.grupo, titulo: `Grupo (${g.length}) · ${TAREAS.find(T => T.id === gr.dataset.grupo).titulo}`});
+    return;
+  }
+  const mp = e.target.closest('[data-mapa]');
+  if(mp){ verMapa({...R.mapa, tipo: mp.dataset.mapa}); return; }
   const b = e.target.closest('[data-rz]');
   if(!b || b.disabled) return;
   switch(b.dataset.rz){
     case 'empezar':
       R.participante = ($('rz-part').value || '').trim() || 'P';
       b.disabled = true; aviso(MODO === 'camara' ? 'Pidiendo permiso para la cámara…' : '');
-      try{ await iniciarCaptura(); }
+      try{ await cargarBibliotecas(); await iniciarCaptura(); }
       catch(err){ aviso((err && err.message) || 'No se pudo usar la cámara.'); b.disabled = false; return; }
       if(MODO === 'camara') pantallaCalibracion(); else { R.precision = null; crearSesion(); R.tarea = -1; siguienteTarea(); }
       break;
@@ -545,27 +824,31 @@ UI.addEventListener('click', async e => {
     case 'tareas': crearSesion(); R.tarea = -1; siguienteTarea(); break;
     case 'iniciar': iniciarTarea(); break;
     case 'termine': detenerTarea(); break;
-    case 'respuestas': {
-      const T = TAREAS[R.tarea];
-      R.sesion.tareas[R.tarea].respuestas = T.preguntas.map((q, k) => ({q, a: ($('rz-q' + k).value || '').trim()}));
-      guardarSesion(R.sesion); pantallaSEQ(); break;
-    }
     case 'seq': {
       const t = R.sesion.tareas[R.tarea];
       t.seq = R.seqElegida; t.comentario = ($('rz-com').value || '').trim(); R.seqElegida = null;
       guardarSesion(R.sesion); siguienteTarea(); break;
     }
-    case 'resultados': pantallaResultados(); break;
+    case 'resultados': abrirResultados(); break;
     case 'volver-res': pantallaResultados(b.dataset.s); break;
     case 'cerrar': case 'salir': pintar(`<div class="rz-barra" style="padding:6px 8px 6px 14px"><span style="font-size:12px">Rastreo ocular</span><button class="rz-prim" data-rz="abrir">Abrir</button></div>`); break;
-    case 'abrir': R.fase === 'fin' || sesiones().length ? pantallaResultados() : pantallaInicio(); break;
+    case 'abrir': R.fase === 'fin' || sesiones().length ? abrirResultados() : pantallaInicio(); break;
     case 'nueva': location.reload(); break;
-    case 'json': descargar('iajedrez-rastreo.json', JSON.stringify(sesiones(), null, 1), 'application/json'); break;
+    case 'json': descargar('iajedrez-rastreo.json', new Blob([await copiaTotal()], {type: 'application/json'})); break;
+    case 'csv-tiempos': descargar('iajedrez-tiempos.csv', csvTiempos(), 'text/csv'); break;
+    case 'imagenes': b.disabled = true; try{ await bajarTodos(); }finally{ b.disabled = false; } break;
+    case 'bajar-mapa': descargar(nombreArchivo(R.mapa), await aPNG(R.lienzo)); break;
+    case 'borrar-una': if(confirm('¿Borrar esta sesión? No se puede deshacer.')){
+      localStorage.setItem(CLAVE, JSON.stringify(sesiones().filter(x => x.id !== b.dataset.s)));
+      for(const pref of ['html', 'img', 'muestras']) await borrarDe(`${pref}|${b.dataset.s}|`);
+      if(sesiones().length) pantallaResultados(); else pantallaInicio();
+    } break;
     case 'csv': descargar('iajedrez-rastreo-metricas.csv', csv(), 'text/csv'); break;
-    case 'borrar': if(confirm('¿Borrar todas las sesiones de rastreo guardadas en este navegador?')){ localStorage.removeItem(CLAVE); pantallaInicio(); } break;
+    case 'csv-tramos': descargar('iajedrez-rastreo-tramos.csv', csvTramos(), 'text/csv'); break;
+    case 'borrar': if(confirm('¿Borrar todas las sesiones de rastreo guardadas en este navegador?')){ localStorage.removeItem(CLAVE); await borrarDe(''); pantallaInicio(); } break;
   }
 });
 window.IAJ = window.IAJ || {};
-window.IAJ.rastreo = {fijaciones, metricas, aoiEn, sesiones, csv, AOIS, TAREAS};
+window.IAJ.rastreo = {fijaciones, metricas, tramos, aoiEn, camino, subtareas, sesiones, csv, csvTramos, csvTiempos, reunir, componer, AOIS, TAREAS};
 if(PRUEBA) pantallaPruebaInicio(); else pantallaInicio();
 })();

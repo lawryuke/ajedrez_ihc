@@ -62,9 +62,13 @@ El módulo está en `js/rastreo.js` y se carga desde `IAjedrez_motor.html`. **So
 
 | URL | Modo |
 |---|---|
-| `http://localhost:8000/IAjedrez_motor.html?rastreo` | Cámara web con [WebGazer.js](https://webgazer.cs.brown.edu/) 3.4.0 (se descarga del CDN al empezar). |
-| `http://localhost:8000/IAjedrez_motor.html?rastreo=raton` | Simulación: el ratón hace de mirada. Sirve para ensayar el procedimiento sin cámara. |
-| `http://localhost:8000/IAjedrez_motor.html?rastreo=prueba` | **Prueba de cámara** (no graba): video, si se detecta la cara, avisos de distancia y centrado, punto de mirada en vivo con su área y frecuencia; permite calibrar y medir la precisión. Úsala antes de cada sesión real. |
+| `http://localhost:8780/IAjedrez_motor.html?rastreo` | Cámara web con [WebGazer.js](https://webgazer.cs.brown.edu/) 3.4.0 (se descarga del CDN al empezar). |
+| `http://localhost:8780/IAjedrez_motor.html?rastreo=raton` | Simulación: el ratón hace de mirada. Sirve para ensayar el procedimiento sin cámara. |
+| `http://localhost:8780/IAjedrez_motor.html?rastreo=prueba` | **Prueba de cámara** (no graba): video, si se detecta la cara, avisos de distancia y centrado, punto de mirada en vivo con su área y frecuencia; permite calibrar y medir la precisión. Úsala antes de cada sesión real. |
+
+**Bibliotecas** (se descargan del CDN al empezar, así que hace falta internet): WebGazer.js (mirada), [simpleheat](https://github.com/mourner/simpleheat) 1.0.0 (mapa de calor, BSD-2) y [modern-screenshot](https://github.com/qq15725/modern-screenshot) 4.7.0 (imagen de la pantalla, MIT). El recorrido numerado, los tiempos y la detección de fijaciones son código propio.
+
+En estos modos todos revisan la **partida de ejemplo** y no se guarda la revisión. La partida importada no se borra: vuelve al abrir la app sin `?rastreo`.
 
 ## Procedimiento de una sesión
 
@@ -72,35 +76,40 @@ El módulo está en `js/rastreo.js` y se carga desde `IAjedrez_motor.html`. **So
 2. **Calibración (modo cámara):** 9 puntos; el participante mira cada uno y hace 5 clics.
 3. **Validación:** mira el centro 5 s; se calcula el error medio en píxeles. Si es mayor de 220 px se recomienda recalibrar.
 4. **Tareas.** Una barra arriba muestra la consigna, el tiempo y el botón «Terminé»:
-   - **T0 · Prueba de 5 segundos:** la pantalla se ve 5 s y luego se pregunta para qué sirve la herramienta, dónde buscaría los errores y qué recuerda del tablero.
    - **T1 · Revisar un error:** por qué 15. Db3 fue un error y qué hizo el rival.
    - **T2 · Comparar jugadas:** comparar 15. Db3 con otra jugada.
    - **T3 · Probar una idea:** probar una idea propia en el tablero.
+
+   Cada tarea empieza con la app en su estado inicial, igual para todos. Los tiempos y caminos esperados están en `TAREAS`, al inicio de `js/rastreo.js` (los tiempos son provisionales hasta que el equipo haga las tareas y se mida).
 5. **Después de cada tarea:** pregunta de facilidad SEQ (1 muy difícil – 7 muy fácil) y un comentario opcional.
-6. **Resultados:** se muestran al terminar y quedan guardados en el navegador.
+6. **Resultados:** al terminar se preparan las imágenes de las pantallas (unos 15 s) y se muestran los resultados, que quedan guardados en el navegador. «Nuevo participante» deja todo listo para la siguiente persona.
 
 ## Qué se calcula
 
 - **Muestreo** a 30 Hz. En modo cámara, si no se detecta la cara durante más de 0,5 s, no se registran muestras.
 - **Fijaciones** con el algoritmo **I-DT** (dispersión + duración mínima): 120 px y 150 ms con cámara, 50 px y 120 ms con ratón. Cada fijación se asigna al área donde cae la mayoría de sus muestras.
 - **Por cada área de interés:** tiempo hasta la primera fijación, número de fijaciones antes de llegar a ella, número de fijaciones, permanencia total y visitas. Las áreas que la tarea necesita se marcan con ★ y aparecen aunque no se hayan mirado («no la miró»).
-- **Recorrido:** la secuencia de áreas visitadas (las primeras 15).
-- **Clics** durante la tarea, con su área.
-- **Resumen de grupo** cuando hay varias sesiones: cuántos participantes miraron cada área necesaria, tiempo medio hasta la primera fijación y facilidad media.
+- **Tiempo:** real contra esperado.
+- **Tiempo por subtarea:** cada subtarea termina con una acción (elegir el error, abrir una pestaña, tocar una jugada, mover una pieza) y la última con «Terminé». Suman el tiempo de la tarea. Las que solo consisten en leer o mirar se miden juntas.
+- **Camino:** áreas esperadas que miró en orden (✓), fuera de orden (↕) o que no miró (✗), y las que miró de más.
+- **Evolución temporal:** tramos de 5 s con lo que miró y los clics que hizo, en orden.
+- **Pantallas:** cada pestaña, jugada o desplazamiento del panel se guarda aparte; si cambia la pantalla, empieza otra fijación.
+- **Grupo** (desde dos sesiones): tiempo de cada participante, promedio, cuántos terminaron a tiempo, cuántos miraron cada área del camino y mapa de calor por tarea. Cada persona pesa lo mismo en el mapa.
 
 ## Áreas de interés
 
 Se obtienen de la página en vivo, así que siguen a la interfaz aunque cambie de tamaño. Valen para la versión actual y para el rediseño v4, porque cada área acepta los selectores de las dos:
 
-Pestañas o pasos · Explicación · Lista de errores · Leyenda de flechas · Navegación · Consulta o chat · Probar una idea · Tablero · Lista de jugadas · Gráfico de la partida · Resto del panel · Estado del motor.
+Pestañas o pasos · Explicación · Lista de errores · Leyenda de flechas · Navegación · Barra sobre el tablero · Consulta o chat · Probar una idea · Tablero · Lista de jugadas · Gráfico de la partida · Resto del panel · Estado del motor.
 
 Si una mirada cae en dos áreas, cuenta para la más específica (por ejemplo, Explicación antes que Resto del panel).
 
 ## Visualizaciones y exportación
 
-- **Mapa de calor** y **recorrido numerado** (el círculo verde es la primera fijación y el tamaño indica la duración), dibujados sobre la pantalla con el contorno de las áreas como estaban al terminar la tarea.
-- **Exportar JSON:** todas las sesiones con muestras, fijaciones, clics y respuestas.
-- **Exportar CSV:** una fila por participante, tarea y área, lista para una hoja de cálculo.
+- **Mapa de calor** y **recorrido numerado** sobre la imagen de la pantalla que vio la persona. Se puede elegir toda la tarea (sobre la pantalla más vista) o cada pantalla por separado. La barra con el texto de la tarea no entra en los mapas.
+- **Descargar todos los mapas (PNG):** por participante y tarea, más los del grupo.
+- **Exportar tiempos (CSV)**, métricas por área (CSV) y tramos (CSV).
+- **Copia de todo (JSON):** sesiones, muestras e imágenes. Conviene guardarla después de cada participante.
 - Desde la barra «Rastreo ocular · Abrir» se vuelven a ver los resultados. «Borrar todo» elimina las sesiones del navegador.
 
 ## Recomendaciones para la prueba
@@ -113,6 +122,6 @@ Si una mirada cae en dos áreas, cuenta para la más específica (por ejemplo, E
 
 ## Verificación
 
-Se probó la sesión completa en modo ratón con Chromium a 1440×900: las cuatro tareas, las preguntas, la escala SEQ, las métricas por área, el mapa de calor, el recorrido y la exportación CSV, sin errores de JavaScript. El modo prueba se ejecutó con la cámara simulada de Chromium (video, calibración, medición y apagado sin errores). **Ningún modo de cámara se probó con una cámara real**; sí se comprobó que WebGazer 3.4.0 y sus modelos de cara se descargan correctamente.
+Se probaron dos sesiones completas en modo ratón con Chrome a 1536×782 (13-dic-2026): partida de ejemplo forzada, reinicio entre tareas y participantes, métricas, mapas individuales y de grupo, descargas y borrado, sin errores de JavaScript. El modo cámara se abrió con la cámara simulada de Chrome (carga, calibración y comprobación sin errores). **Ningún modo de cámara se probó con una cámara real.**
 
 WebGazer.js tiene licencia GPLv3 (LGPLv3 para organizaciones pequeñas); se carga desde el CDN y no se incluye en el repositorio.

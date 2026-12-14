@@ -8,10 +8,12 @@ const NOMBRE = {k:'rey', q:'dama', r:'torre', b:'alfil', n:'caballo', p:'peón'}
 const FLECHA = {
   jugada:    {color: '#1d4ed8', trazo: '',        texto: 'Jugada de la partida'},
   mejor:     {color: '#15803d', trazo: '',        texto: 'Mejor jugada'},
-  amenaza:   {color: '#dc2626', trazo: '.32 .2',  texto: 'Lo que podía hacer el rival'},
-  real:      {color: '#475569', trazo: '',        texto: 'Lo que jugó el rival'},
+  amenaza:   {color: '#ea580c', trazo: '.32 .2',  texto: 'Lo que podía hacer el rival'},
+  real:      {color: '#475569', trazo: '.01 .16', ancho: .1,        texto: 'Lo que jugó el rival'},
+  podias:    {color: '#15803d', trazo: '.32 .2',  texto: 'Lo que podías hacer tú'},
+  jugaste:   {color: '#475569', trazo: '.01 .16', ancho: .1,        texto: 'Lo que jugaste tú'},
   tuya:      {color: '#7c3aed', trazo: '',        texto: 'Tu idea'},
-  respuesta: {color: '#ea580c', trazo: '.12 .14', texto: 'Respuesta del rival'}
+  respuesta: {color: '#ea580c', trazo: '.32 .2', texto: 'Respuesta del rival'}
 };
 
 function mapa(fen){
@@ -45,7 +47,7 @@ function crear(raiz, alClic){
     const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d;
     const sx = x1 + ux * .22, sy = y1 + uy * .22, ex = x2 - ux * .36, ey = y2 - uy * .36;
-    const ancho = f.fina ? .1 : .15;
+    const ancho = f.fina ? .1 : est.ancho || .15;
     return `<g opacity="${f.tenue ? .45 : .88}">
       <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${est.color}" stroke-width="${ancho}" stroke-linecap="round" ${est.trazo ? `stroke-dasharray="${est.trazo}"` : ''}/>
       <polygon points="${x2 - ux * .08},${y2 - uy * .08} ${ex - uy * .24},${ey + ux * .24} ${ex + uy * .24},${ey - ux * .24}" fill="${est.color}"/>

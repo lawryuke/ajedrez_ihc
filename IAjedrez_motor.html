@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IAjedrez — Revisa tu partida</title>
-<link rel="stylesheet" href="css/iajedrez.css">
+<!-- Al cambiar un archivo de css/ o js/, cambia también el número de ?v=: así el navegador no mezcla versiones. -->
+<link rel="stylesheet" href="css/iajedrez.css?v=1213263000">
 </head>
 <body>
 <header class="top">
@@ -26,24 +27,18 @@
       <div class="card-cab"><h2>Jugadas</h2><label class="sw"><input type="checkbox" id="ver-rival"> Errores del rival</label></div>
       <div class="lista-cab" id="lista-cab"></div>
       <nav class="lista" id="lista" aria-label="Jugadas de la partida"></nav>
-      <p class="lista-pie"><b>?!</b> imprecisión · <b>?</b> error · <b>??</b> error grave · <b>✓</b> revisado</p>
     </section>
   </aside>
 
   <section class="col col-centro" aria-label="Tablero">
     <div id="modo"></div>
-    <div class="jugador" id="j-arriba"></div>
-    <div class="tab-zona"><div id="tablero"></div></div>
-    <div class="jugador" id="j-abajo"></div>
+    <div class="tab-zona">
+      <div class="jugador" id="j-arriba"></div>
+      <div id="tablero"></div>
+      <div class="jugador" id="j-abajo"></div>
+    </div>
     <div class="leyenda" id="leyenda" aria-label="Qué significa cada flecha"></div>
     <div class="nav" id="nav"></div>
-    <div class="exp-card">
-      <div id="exp"></div>
-      <form id="exp-form" class="exp-form" autocomplete="off">
-        <label for="exp-txt" id="exp-etq">¿Tienes una idea? Mueve una pieza o escribe jugadas</label>
-        <div class="exp-fila"><input id="exp-txt" placeholder="Ej.: Cxd5 Axd5 Te1" spellcheck="false"><button type="submit" class="btn-sec">Reproducir</button></div>
-      </form>
-    </div>
   </section>
 
   <section class="col col-der" aria-label="Revisión de errores">
@@ -51,25 +46,23 @@
       <div class="errores" id="errores"></div>
       <div class="revision" id="revision"></div>
       <form class="chat" id="chat">
-        <div class="chat-cab"><label for="pregunta">Pregúntale a IAjedrez</label><span class="chat-ctx" id="chat-ctx"></span></div>
         <div class="chat-sug" id="chat-sug" aria-label="Preguntas sugeridas"></div>
-        <div class="chat-fila"><textarea id="pregunta" rows="1" maxlength="300" placeholder="Ej.: ¿y si jugaba Ae3? · ¿qué significa Cxd5?"></textarea><button type="submit" class="btn-prim">Enviar</button></div>
-        <p class="chat-nota">Respuestas calculadas con Stockfish y las reglas del ajedrez, no con un modelo de lenguaje. Enter envía · Shift+Enter nueva línea.</p>
+        <div class="chat-fila"><textarea id="pregunta" rows="1" maxlength="300" aria-label="Pregúntale a IAjedrez" title="Responde con el análisis de la partida y las reglas del ajedrez, no con un modelo de lenguaje"></textarea><button type="submit" class="btn-prim">Enviar</button></div>
       </form>
     </div>
   </section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="js/partida.js"></script>
-<script src="js/motor.js"></script>
-<script src="js/explicar.js"></script>
-<script src="js/comparar.js"></script>
-<script src="js/tablero.js"></script>
-<script src="js/app.js"></script>
-<script src="js/importar.js"></script>
-<script src="js/analisis.js"></script>
-<script src="js/rastreo.js"></script>
+<script src="js/partida.js?v=1213263000"></script>
+<script src="js/motor.js?v=1213263000"></script>
+<script src="js/explicar.js?v=1213263000"></script>
+<script src="js/comparar.js?v=1213263000"></script>
+<script src="js/tablero.js?v=1213263000"></script>
+<script src="js/app.js?v=1213263000"></script>
+<script src="js/importar.js?v=1213263000"></script>
+<script src="js/analisis.js?v=1213263000"></script>
+<script src="js/rastreo.js?v=1213263000"></script>
 
 </body>
 </html>

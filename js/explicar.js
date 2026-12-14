@@ -21,9 +21,9 @@ const suPieza = (t, sq) => (FEM[t] ? 'la ' : 'el ') + PIEZA[t] + ' de ' + sq;
 const ESCALA = [
   {min: 300,  txt: 'Ganando',          cls: 'gana'},
   {min: 150,  txt: 'Clara ventaja',     cls: 'ventaja'},
-  {min: 50,   txt: 'Algo mejor',        cls: 'mejor'},
+  {min: 50,   txt: 'Ligera ventaja',    cls: 'mejor'},
   {min: -50,  txt: 'Pareja',            cls: 'pareja'},
-  {min: -150, txt: 'Algo peor',         cls: 'peor'},
+  {min: -150, txt: 'Ligera desventaja', cls: 'peor'},
   {min: -300, txt: 'Clara desventaja',  cls: 'desventaja'},
   {min: -1e9, txt: 'Perdiendo',         cls: 'pierde'}
 ];
@@ -40,6 +40,23 @@ function veredicto(ev, yo){
   const cp = ev.cp * s;
   const e = ESCALA.find(x => cp >= x.min);
   return {txt: e.txt, cls: e.cls, num: (cp > 0 ? '+' : '') + (cp / 100).toFixed(1), cp};
+}
+// La evaluación dentro de una frase: «vas perdiendo», «la partida estaba pareja».
+const FRASES = {
+  gana: ['vas ganando', 'ibas ganando'], ventaja: ['tienes clara ventaja', 'tenías clara ventaja'], mejor: ['tienes ligera ventaja', 'tenías ligera ventaja'],
+  pareja: ['la partida está pareja', 'la partida estaba pareja'], peor: ['tienes ligera desventaja', 'tenías ligera desventaja'],
+  desventaja: ['tienes clara desventaja', 'tenías clara desventaja'], pierde: ['vas perdiendo', 'ibas perdiendo']
+};
+function frase(ev, yo, pasado){
+  const v = veredicto(ev, yo);
+  if(v.cp === undefined){   // mate o tablas: el propio texto ya lo dice
+    if(ev && ev.fin === 'tablas') return pasado ? 'eran tablas' : 'son tablas';
+    if(ev && ev.fin === 'mate') return ev.ganador === yo ? (pasado ? 'ganabas por jaque mate' : 'ganas por jaque mate') : (pasado ? 'perdías por jaque mate' : 'pierdes por jaque mate');
+    const n = v.txt.match(/\d+/);
+    if(n) return v.cls === 'gana' ? `${pasado ? 'tenías' : 'tienes'} jaque mate en ${n[0]}` : `el rival ${pasado ? 'tenía' : 'tiene'} jaque mate en ${n[0]}`;
+    return (FRASES[v.cls] || ['', ''])[pasado ? 1 : 0];
+  }
+  return FRASES[v.cls][pasado ? 1 : 0];
 }
 // Valor para comparar dos evaluaciones desde tu lado (los mates pesan más que cualquier ventaja).
 const puntos = (ev, yo) => !ev ? 0 : (ev.mate !== null && ev.mate !== undefined ? (ev.mate * (yo === 'w' ? 1 : -1) > 0 ? 1e5 - Math.abs(ev.mate) : -1e5 + Math.abs(ev.mate)) : ev.cp * (yo === 'w' ? 1 : -1));
@@ -151,13 +168,13 @@ function motivos(c, {propio = true} = {}){
   if(c.mate) out.push({tipo: 'bien', txt: 'Da jaque mate.'});
   const grave = c.nuevos[0] || c.sinResolver[0];
   if(grave){
-    const por = PIEZA[grave.por.tipo] + ' de ' + grave.por.sq;
+    const por = el(grave.por.tipo) + ' de ' + grave.por.sq;
     const txt = grave.motivo === 'sin defensa'
-      ? `${cap(de(grave.tipo, grave.sq))} queda atacad${FEM[grave.tipo] ? 'a' : 'o'} por el ${por} y nadie ${FEM[grave.tipo] ? 'la' : 'lo'} defiende.`
-      : `${cap(de(grave.tipo, grave.sq))} queda atacad${FEM[grave.tipo] ? 'a' : 'o'} por el ${por}, una pieza de menos valor.`;
+      ? `${cap(de(grave.tipo, grave.sq))} queda atacad${FEM[grave.tipo] ? 'a' : 'o'} por ${por} y nadie ${FEM[grave.tipo] ? 'la' : 'lo'} defiende.`
+      : `${cap(de(grave.tipo, grave.sq))} queda atacad${FEM[grave.tipo] ? 'a' : 'o'} por ${por}, una pieza de menos valor.`;
     out.push({tipo: 'mal', txt: c.sinResolver.includes(grave) ? txt.replace('queda', 'seguía') + ' La amenaza ya estaba y no se resolvió.' : txt});
   }
-  if(c.resueltos.length) out.push({tipo: 'bien', txt: `Pone a salvo ${c.resueltos.map(x => el(x.tipo)).join(' y ')}, que estaba en peligro.`});
+  if(c.resueltos.length) out.push({tipo: 'bien', txt: `Pone a salvo ${lista(c.resueltos.map(x => el(x.tipo)))}, que ${c.resueltos.length > 1 ? 'estaban' : 'estaba'} en peligro.`});
   if(c.cambio && c.cambio.tuya === c.cambio.suya) out.push({tipo: 'neutro', txt: `Cambia ${propio ? 'tu' : 'su'} ${PIEZA[c.cambio.tuya]} por ${propio ? 'su' : 'tu'} ${PIEZA[c.cambio.suya]}.`});
   else if(c.cambio) out.push({tipo: 'neutro', txt: `Captura ${el(c.captura)}, que vale más que ${propio ? 'tu' : 'su'} ${PIEZA[c.cambio.tuya]}.`});
   else if(c.captura) out.push({tipo: 'neutro', txt: `Captura ${el(c.captura)}.`});
@@ -175,10 +192,10 @@ function seguir(fen, pv, max){
   const t = juego(fen), jugadas = [];
   if(!t) return {jugadas, fen, mate: false};
   for(const uci of (pv || [])){
-    const fenAntes = t.fen(), [, turno, , , , num] = fenAntes.split(' ');
+    const fenAntes = t.fen();
     const m = t.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q'});
     if(!m) break;
-    jugadas.push({san: partida.enEspanol(m.san), etiqueta: (turno === 'w' ? num + '. ' : num + '... ') + partida.enEspanol(m.san),
+    jugadas.push({san: partida.enEspanol(m.san), etiqueta: partida.enPalabras(m), corta: partida.enFigura(m), pieza: m.piece,
       from: m.from, to: m.to, color: m.color, captura: m.captured || '', fen: t.fen(), fenAntes});
     // Se corta tras unas jugadas, pero no a mitad de un cambio de piezas.
     if(jugadas.length >= max && !m.captured) break;
@@ -216,9 +233,16 @@ function error(fila){
   const ex = {
     jugada: j.etiqueta, mejor: fila.best, linea: linea.jugadas, ...bal, mate,
     respuesta, real: siguiente,
-    rivalAcerto: !!(siguiente && respuesta && siguiente.from === respuesta.from && siguiente.to === respuesta.to),
+    // También acierta si captura esa misma pieza con otra de las suyas (hxg3 o fxg3: la dama se pierde igual).
+    rivalAcerto: !!(siguiente && respuesta && siguiente.to === respuesta.to && (siguiente.from === respuesta.from || (respuesta.captura && bal.neto <= -1))),
     conceptos: conceptos(j.fenAntes, j.from + j.to + (j.san.includes('=') ? j.san.split('=')[1][0].toLowerCase() : ''))
   };
+  // Si lo que se captura es justo la pieza en peligro, el motivo se dice en la misma frase y no se repite aparte.
+  const peligro = ex.conceptos && (ex.conceptos.nuevos[0] || ex.conceptos.sinResolver[0]);
+  if(respuesta && respuesta.captura && bal.neto <= -1 && !mate && peligro && peligro.sq === respuesta.to){
+    if(peligro.motivo === 'sin defensa') ex.porque = `: nadie ${FEM[peligro.tipo] ? 'la' : 'lo'} defendía`;
+    else if(peligro.por.sq === respuesta.from) ex.porque = ', una pieza de menos valor';
+  }
   memo.set(clave, ex);
   return ex;
 }
@@ -226,15 +250,15 @@ function error(fila){
 // «¿Qué pasó?» en una frase. `propio`: la jugada es tuya (si no, se habla del rival).
 function quePaso(ex, propio){
   const r = ex.respuesta;
-  if(!r) return 'La posición empeoró, pero el motor no encontró una continuación clara.';
+  if(!r) return 'La posición empeoró, pero no se encontró una continuación clara.';
   if(propio){
     if(ex.mate) return `Después de ${ex.jugada}, el rival podía darte jaque mate en ${ex.mate} empezando con ${r.etiqueta}.`;
-    if(r.captura && ex.neto <= -1) return `Después de ${ex.jugada}, el rival podía capturar tu ${PIEZA[r.captura]} con ${r.etiqueta}.`;
+    if(r.captura && ex.neto <= -1) return `Después de ${ex.jugada}, el rival podía capturar tu ${PIEZA[r.captura]} con ${el(r.pieza)} de ${r.from}${ex.porque || ''}.`;
     if(ex.neto <= -1) return `Después de ${ex.jugada}, el rival podía ganarte ${lista(ex.pierdo)}${ex.gano.length ? ' a cambio de ' + lista(ex.gano) : ''}, empezando con ${r.etiqueta}.`;
     return `No pierdes material enseguida, pero tu posición empeora: el rival seguiría con ${r.etiqueta}.`;
   }
   if(ex.mate) return `El rival se equivocó: tenías jaque mate en ${ex.mate} empezando con ${r.etiqueta}.`;
-  if(r.captura && ex.neto <= -1) return `El rival se equivocó: podías capturar su ${PIEZA[r.captura]} con ${r.etiqueta}.`;
+  if(r.captura && ex.neto <= -1) return `El rival se equivocó: podías capturar su ${PIEZA[r.captura]} con ${el(r.pieza)} de ${r.from}${ex.porque || ''}.`;
   if(ex.neto <= -1) return `El rival se equivocó: podías ganar ${lista(ex.pierdo)}${ex.gano.length ? ' a cambio de ' + lista(ex.gano) : ''}, empezando con ${r.etiqueta}.`;
   return `El rival empeoró su posición: podías aprovecharlo con ${r.etiqueta}.`;
 }
@@ -244,8 +268,8 @@ function enLaPartida(ex, propio){
   if(!ex.real) return {tipo: 'neutro', txt: 'La partida terminó aquí.'};
   // Sin material ni mate en juego no hay nada que «aprovechar»: solo se dice qué se jugó.
   if(!ex.mate && ex.neto > -1 && ex.respuesta){
-    if(ex.rivalAcerto) return {tipo: 'neutro', txt: propio ? `En tu partida el rival jugó ${ex.real.etiqueta}, lo mismo que esperaba Stockfish.` : `En tu partida jugaste ${ex.real.etiqueta}, lo mismo que prefería Stockfish.`};
-    return {tipo: 'neutro', txt: propio ? `En tu partida el rival jugó ${ex.real.etiqueta}; Stockfish esperaba ${ex.respuesta.etiqueta}.` : `En tu partida jugaste ${ex.real.etiqueta}; Stockfish prefería ${ex.respuesta.etiqueta}.`};
+    if(ex.rivalAcerto) return {tipo: 'neutro', txt: propio ? `En tu partida el rival jugó ${ex.real.etiqueta}, que era lo mejor.` : `En tu partida jugaste ${ex.real.etiqueta}, que era lo mejor.`};
+    return {tipo: 'neutro', txt: propio ? `En tu partida el rival jugó ${ex.real.etiqueta}; lo mejor era ${ex.respuesta.etiqueta}.` : `En tu partida jugaste ${ex.real.etiqueta}; lo mejor era ${ex.respuesta.etiqueta}.`};
   }
   if(propio){
     if(ex.rivalAcerto) return {tipo: 'mal', txt: `En tu partida el rival lo aprovechó: jugó ${ex.real.etiqueta}.`};
@@ -257,6 +281,6 @@ function enLaPartida(ex, propio){
 
 window.IAJ.explicar = {
   veredicto, puntos, conceptos, motivos, seguir, error, quePaso, enLaPartida,
-  ataques, enPeligro, movilidad, balance, balanceLinea, PIEZA, el, lista, cap
+  ataques, enPeligro, movilidad, balance, balanceLinea, PIEZA, el, lista, cap, frase
 };
 })();

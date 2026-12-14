@@ -8,10 +8,24 @@ const EJEMPLO = {
   color: 'w', fuente: 'Lichess', url: ''
 };
 const CLAVE = 'iaj-partida';
+// En una prueba con usuarios (?rastreo, ver rastreo.js) todos revisan la misma partida: la de ejemplo.
+// La partida importada no se borra; vuelve a salir al abrir la app sin ese parámetro.
+const MEDICION = new URLSearchParams(location.search).has('rastreo');
 
 // Notación en español: R rey, D dama, T torre, A alfil, C caballo.
 const PIEZA = {K:'R', Q:'D', R:'T', B:'A', N:'C'};
 const enEspanol = san => san.replace(/[KQRBN]/g, c => PIEZA[c]);
+
+// En pantalla no se usa notación. En frases: «dama a h4»; en listas: la pieza dibujada y la casilla («♛ h4»).
+// `m` es una jugada de chess.js. La casilla de salida solo se dice si hace falta para saber qué pieza fue.
+const NOMBRE = {p: 'peón', n: 'caballo', b: 'alfil', r: 'torre', q: 'dama', k: 'rey'};
+const FIGURA = {p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚'};
+function enPalabras(m){
+  if(/^O-O/.test(m.san)) return m.san.startsWith('O-O-O') ? 'enroque largo' : 'enroque corto';
+  const dudosa = m.piece === 'p' ? !!m.captured : /^[KQRBN][a-h1-8]{1,2}x?[a-h][1-8]/.test(m.san);
+  return NOMBRE[m.piece] + (dudosa ? ' de ' + m.from : '') + ' a ' + m.to + (m.promotion ? ' y corona ' + NOMBRE[m.promotion] : '');
+}
+const enFigura = m => FIGURA[m.piece] + '\uFE0E ' + (/^O-O/.test(m.san) ? 'enroque' : m.to);
 
 // Lee un PGN de ajedrez estándar. Devuelve las jugadas y las cabeceras, o lanza un error que se puede mostrar.
 function leerPGN(pgn){
@@ -31,7 +45,7 @@ function leerPGN(pgn){
     return {
       indice: i, color: blancas ? 'w' : 'b',
       san: h.san, sanEs: enEspanol(h.san),
-      etiqueta: (blancas ? n + '. ' : n + '... ') + enEspanol(h.san),
+      etiqueta: enPalabras(h), corta: enFigura(h), numero: n,
       from: h.from, to: h.to, fenAntes: antes, fenDespues: tablero.fen()
     };
   });
@@ -55,7 +69,7 @@ function huella(texto){
 
 function cargar(){
   let guardada = null;
-  try{ guardada = JSON.parse(localStorage.getItem(CLAVE) || 'null'); }catch(e){}
+  if(!MEDICION) try{ guardada = JSON.parse(localStorage.getItem(CLAVE) || 'null'); }catch(e){}
   if(guardada && guardada.pgn){
     try{ return {...guardada, ...leerPGN(guardada.pgn), ejemplo: false}; }
     catch(e){ console.warn('La partida importada no se pudo leer; se usa la de ejemplo.', e); }
@@ -68,11 +82,11 @@ const cab = p.cabeceras;
 const fecha = (cab.UTCDate || cab.Date || '').replace(/\?/g, '').replace(/\.+$/, '');
 window.IAJ = window.IAJ || {};
 window.IAJ.partida = {
-  pgn: p.pgn, jugadas: p.jugadas, color: p.color === 'b' ? 'b' : 'w', ejemplo: p.ejemplo,
+  pgn: p.pgn, jugadas: p.jugadas, color: p.color === 'b' ? 'b' : 'w', ejemplo: p.ejemplo, medicion: MEDICION,
   fuente: p.fuente || 'PGN', url: p.url || '',
   blancas: cab.White || 'Blancas', negras: cab.Black || 'Negras',
   resultado: cab.Result && cab.Result !== '*' ? cab.Result : '', fecha,
   id: huella(p.pgn + '|' + p.color),
-  leerPGN, uciAEspanol, enEspanol, CLAVE
+  leerPGN, uciAEspanol, enEspanol, enPalabras, enFigura, CLAVE
 };
 })();

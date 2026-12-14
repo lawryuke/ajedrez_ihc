@@ -51,7 +51,7 @@ async function analizar(){
 
   let motor;
   try{ motor = window.IAJ.motor(); }
-  catch(e){ app.estado('No se pudo iniciar el motor. Abre esta página desde un servidor local.'); return; }
+  catch(e){ app.estado('No se pudo iniciar el análisis. Abre esta página desde un servidor local.'); return; }
 
   const fens = [jugadas[0].fenAntes, ...jugadas.map(j => j.fenDespues)];
   const evals = [];
@@ -65,5 +65,5 @@ async function analizar(){
 }
 window.IAJ.analisis = {analizar, filasDeErrores};
 analizar()
-  .catch(e => { console.error(e); window.IAJ.app.estado('El motor no pudo terminar el análisis.'); });
+  .catch(e => { console.error(e); window.IAJ.app.estado('El análisis dejó de responder. Recarga la página (F5).'); });
 })();

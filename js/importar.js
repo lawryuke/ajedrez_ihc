@@ -130,7 +130,7 @@ function analizar(){
   try{ partida.leerPGN(elegida.pgn); }
   catch(e){ estado(e.message, true); return; }
   localStorage.setItem(partida.CLAVE, JSON.stringify({pgn: elegida.pgn, color: elegida.color, fuente: elegida.fuente, url: elegida.url || ''}));
-  location.reload();
+  location.assign(location.pathname);   // sin ?rastreo: esa pantalla taparía la partida recién importada
 }
 
 async function buscar(){
