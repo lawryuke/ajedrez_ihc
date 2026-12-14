@@ -1,0 +1,33 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{lmodern}\usepackage[margin=1.5cm,top=1.2cm,bottom=1.4cm]{geometry}
+\usepackage{xcolor,graphicx}
+\definecolor{azul}{HTML}{1F4E79}\definecolor{morado}{HTML}{7A1FA2}\definecolor{gris}{HTML}{5F6B73}\definecolor{linea}{HTML}{C9D2DC}
+\setlength{\parindent}{0pt}\pagestyle{plain}\graphicspath{{capturas/}}\setlength{\fboxsep}{0pt}
+% \mejora{archivo}{guía}{página del libro}{qué cambió}{alto máximo}
+\newcommand{\im}[2]{\fcolorbox{linea}{white}{\includegraphics[width=0.98\linewidth,height=#2,keepaspectratio]{#1}}}
+\newcommand{\mejora}[5]{\begin{minipage}{\linewidth}
+{\large\textbf{\textcolor{azul}{#2}}} \hfill {\small\textcolor{gris}{Johnson, p.~#3}}\\[2pt]#4\\[4pt]
+\begin{minipage}[t]{0.49\linewidth}\textbf{\textcolor{gris}{Antes}}\\[2pt]\im{#1_antes}{#5}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\textbf{\textcolor{morado}{Ahora}}\\[2pt]\im{#1_ahora}{#5}\end{minipage}
+\end{minipage}\par\vspace{12pt plus 6pt}}
+\begin{document}
+{\Large\textbf{Mejoras según las guías de diseño: antes y ahora}} \hfill {\small Interacción Humano-Computador}\\[2pt]
+{\large Johnson, J. (2010). \textit{Designing with the Mind in Mind}, cap. 1--8} \hfill {\small Prof. Ana María Cuadros Valdivia}\\[4pt]
+\textbf{Ccalluchi Lopez, Luis Alberto} \quad·\quad \textbf{Miramira Bellido, Rimsky Augusto} \hfill {\small IAjedrez · diciembre de 2026}
+
+\vspace{6pt}
+Son las 10 guías que no se cumplían del todo y se corrigieron. Las capturas usan la misma partida de ejemplo y la misma pantalla (1536\,$\times$\,782 píxeles).
+
+\vspace{10pt}
+\mejora{1-1}{1.1 Evitar la ambigüedad}{8}{En ``Cómo sigue'', la leyenda llamaba ``Jugada de la partida'' a una jugada que nunca ocurrió. Ahora dice ``Mejor jugada''.}{5.2cm}
+\mejora{1-2}{1.2 Ser consistente}{9}{La misma flecha del rival era roja en ``¿Qué pasó?'' (izquierda) y naranja en ``Comparar'' (derecha). Ahora es naranja en las dos.}{5cm}
+\mejora{3-1}{3.1 Información breve y estructurada}{25}{La primera frase y el primer motivo decían casi lo mismo. Ahora es una sola frase con su porqué.}{5cm}
+\mejora{3-4}{3.4 Lo más importante, más arriba}{30}{En ``Comparar'' había que bajar para ver las jugadas. Ahora van primero y se ven las cuatro.}{8cm}
+\mejora{4-1}{4.1 Distinguir los colores también por brillo}{61}{Capturas en escala de grises: tu jugada y la del rival eran dos flechas continuas oscuras. Ahora la del rival es punteada.}{6.6cm}
+\mejora{5-3}{5.3 Reservar el rojo para errores}{72}{La flecha de lo que podía hacer el rival era roja. Ahora es naranja y el rojo queda para los errores y su efecto.}{5.2cm}
+\mejora{6-1}{6.1 No dificultar la lectura}{46}{Las letras y números del tablero y los textos de apoyo eran muy pequeños. Ahora el tamaño mínimo es 12 píxeles.}{4cm}
+\mejora{6-2}{6.2 Vocabulario reducido y consistente}{47}{``15. Db3'' y ``Stockfish'' pasaron a ``Dama a b3'' y ``Cómo podría seguir''.}{5.4cm}
+\mejora{6-5}{6.5 Instrucciones con el mínimo texto}{50}{La instrucción tenía tres oraciones. Ahora tiene una.}{4cm}
+\mejora{8-6}{8.6 Ayudar a recordar los pasos finales}{107}{En el último error, el botón quedaba apagado y no había cómo terminar. Ahora se puede ``Marcar como revisado''.}{4.4cm}
+\end{document}

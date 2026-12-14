@@ -1,0 +1,106 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{lmodern}\usepackage[margin=1.3cm,top=1.1cm,bottom=1.2cm]{geometry}
+\usepackage[table]{xcolor}\usepackage{booktabs,longtable,array,pifont,graphicx,tikz}
+\definecolor{azul}{HTML}{1F4E79}\definecolor{morado}{HTML}{7A1FA2}\definecolor{gris}{HTML}{5F6B73}\definecolor{fondo}{HTML}{E9EFF6}
+\definecolor{verde}{HTML}{157A3C}\definecolor{ambar}{HTML}{A85A06}
+\tikzset{marca/.style={fill=morado,text=white,font=\bfseries\footnotesize,rounded corners=2.5pt,inner sep=2pt,draw=white,line width=0.8pt}}
+\newcommand{\M}[3]{\node[marca] at (#1/1536,1-#2/782) {#3};}
+\newcommand{\Mk}[1]{\tikz[baseline=(m.base)]\node[marca] (m) {#1};}
+\setlength{\parindent}{0pt}\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.12}\pagestyle{plain}
+\newcommand{\capitulo}[1]{\rowcolor{fondo}\multicolumn{4}{@{}l}{\rule{0pt}{2.6ex}\textbf{\textcolor{azul}{#1}}}\\*}
+\newcommand{\G}[1]{\textbf{#1}}
+\newcommand{\si}{\textcolor{verde}{Cumple}}\newcommand{\arr}{\textcolor{morado}{\textbf{Corregida}}}
+\newcommand{\parc}{\textcolor{ambar}{\textbf{En parte}}}\newcommand{\no}{\textcolor{gris}{No aplica}}
+\begin{document}
+{\Large\textbf{Guías de diseño en la interfaz}} \hfill {\small Interacción Humano-Computador}\\[2pt]
+{\large Johnson, J. (2010). \textit{Designing with the Mind in Mind}, cap. 1--8} \hfill {\small Prof. Ana María Cuadros Valdivia}\\[4pt]
+\textbf{Ccalluchi Lopez, Luis Alberto} \quad·\quad \textbf{Miramira Bellido, Rimsky Augusto} \hfill {\small IAjedrez · diciembre de 2026}
+
+\vspace{8pt}
+Se revisó IAjedrez con las 40 guías que resumimos de los capítulos 1 a 8, usando la partida de ejemplo en una pantalla de 1536\,$\times$\,782 píxeles.
+
+\vspace{4pt}
+\begin{center}\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrl@{}}\toprule
+\si & 28 & ya se cumplían\\
+\arr & 10 & no se cumplían del todo y se corrigieron en esta revisión\\
+\no & 2 & la interfaz no tiene ese tipo de elemento\\\bottomrule
+\end{tabular}\end{center}
+
+\vspace{6pt}
+\begin{center}\begin{tikzpicture}
+\node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=\linewidth]{captura_que_paso}};
+\begin{scope}[x={(img.south east)},y={(img.north west)}]
+\M{620}{91}{7.3}\M{520}{430}{4.1}\M{958}{717}{1.1}\M{226}{150}{2.3}\M{143}{716}{4.4}\M{1330}{97}{8.2}\M{1452}{178}{2.1}\M{1474}{232}{1.3}\M{1500}{279}{8.3}\M{1496}{345}{5.2}\M{1290}{561}{6.6}\M{270}{330}{6.2}
+\end{scope}\end{tikzpicture}\end{center}
+
+\vspace{4pt}
+{\small\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}p{0.9cm}p{7.9cm}p{0.9cm}p{7.9cm}@{}}
+\Mk{7.3} & La barra dice si se ve la partida o una prueba. & \Mk{8.2} & Cuántos errores ya se revisaron.\\
+\Mk{4.1} & Tres flechas con trazo distinto: se distinguen en grises. & \Mk{2.1} & Los errores, juntos en un solo lugar.\\
+\Mk{1.1} & La leyenda nombra solo las flechas que se ven. & \Mk{1.3} & La posición pasó de ``Pareja'' a ``Perdiendo''.\\
+\Mk{2.3} & Una línea continua muestra toda la partida. & \Mk{8.3} & Las pestañas son las preguntas del jugador.\\
+\Mk{6.2} & Pieza y casilla, en lugar de notación. & \Mk{5.2} & El motivo del error, con símbolo de alerta.\\
+\Mk{4.4} & Punto lleno: grave. Aro: leve. & \Mk{6.6} & El detalle se abre solo si se pide.\\
+\end{tabular}}
+
+\newpage
+{\large\textbf{Revisión guía por guía}}
+{\footnotesize\renewcommand{\arraystretch}{0.97}
+\begin{longtable}{@{}p{0.65cm}p{7.3cm}p{1.5cm}p{8.1cm}@{}}
+\toprule \textbf{N.º} & \textbf{Guía} & \textbf{Estado} & \textbf{En IAjedrez}\\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\capitulo{1. Nuestra percepción está sesgada}
+1.1 & \G{Evitar la ambigüedad}: que todos interpreten la pantalla igual. & \arr & La leyenda dice qué es cada flecha. ``Cómo sigue'' llamaba ``Jugada de la partida'' a jugadas que nunca ocurrieron; ahora dice ``Mejor jugada''\\
+1.2 & \G{Ser consistente}: misma función, mismo lugar, color y fuente. & \arr & Lo que puede jugar el rival salía en rojo o en naranja según la pestaña; ahora siempre es naranja\\
+1.3 & \G{Entender los objetivos}: la información necesaria, visible en cada paso. & \si & La jugada y el cambio ``Pareja $\rightarrow$ Perdiendo'' se ven en todas las pestañas de tu error\\
+\capitulo{2. Nuestra visión está hecha para ver estructura (Gestalt)}
+2.1 & \G{Proximidad}: agrupar con espacio. & \si & Errores juntos arriba; la explicación, justo debajo\\
+2.2 & \G{Semejanza}: igual apariencia para igual función. & \si & Todas las jugadas son fichas iguales: borde azul las tuyas, gris las del rival\\
+2.3 & \G{Continuidad}: un elemento continuo se ve como una sola forma. & \si & Línea del gráfico ``Cómo fue la partida''\\
+2.4 & \G{Cierre}: un objeto y el borde de otros se ven como una pila. & \no & No hay elementos apilados\\
+2.5 & \G{Figura/fondo}: lo nuevo encima de lo anterior, sin perderlo. & \si & ``Importar partida'' se abre sobre la pantalla; las pruebas van en una línea aparte\\
+2.6 & \G{Destino común}: lo que se mueve junto se ve relacionado. & \no & Las piezas no se animan\\
+\capitulo{3. Buscamos y usamos la estructura visual}
+3.1 & \G{Información breve y estructurada}: no texto corrido. & \arr & En ``¿Qué pasó?'' la primera frase y el primer motivo decían casi lo mismo; ahora es una sola frase con su porqué\\
+3.2 & \G{Controles específicos para cada tipo de dato}. & \si & Las jugadas se hacen moviendo la pieza; el objetivo se elige de una lista\\
+3.3 & \G{Jerarquía visual}: secciones con etiquetas claras. & \si & ``Tus errores'', ``Jugadas'' y ``Cómo fue la partida''\\
+3.4 & \G{Lo más importante, más arriba}. & \arr & En ``Comparar'' había que bajar para ver dos de las cuatro jugadas; ahora van primero y se ven las cuatro\\
+\capitulo{4. Nuestra visión del color es limitada}
+4.1 & \G{Distinguir colores también por brillo}: probar en grises. & \arr & En grises, tu jugada y la del rival se veían iguales; ahora una es continua y la otra punteada\\
+4.2 & \G{Usar colores distintivos}. & \si & Azul, verde, rojo, naranja y violeta, cada uno con un significado\\
+4.3 & \G{Evitar pares que no distinguen las personas daltónicas}. & \si & El rojo y el verde llevan siempre texto, símbolo o trazo\\
+4.4 & \G{No depender solo del color}. & \si & Error grave: punto lleno. Error leve: aro. Revisado: \ding{51}\\
+4.5 & \G{Separar los colores oponentes fuertes}. & \si & En el gráfico, el rojo y el verde son tonos claros separados por una línea\\
+\capitulo{5. Nuestra visión periférica es pobre}
+5.1 & \G{Poner el mensaje donde el usuario mira}. & \si & Los avisos salen bajo el tablero, junto a lo que se acaba de mover\\
+5.2 & \G{Marcar el error de forma destacada y con un símbolo}. & \si & Marca en la lista y en ``Tus errores''; triángulo de alerta en la explicación\\
+5.3 & \G{Reservar el rojo para errores}. & \arr & La flecha de la amenaza era roja; ahora es naranja. El rojo queda para los errores y su efecto\\
+5.4 & \G{Ventanas emergentes, sonido y parpadeo, con moderación}. & \si & Nada se abre solo, suena ni parpadea\\
+\capitulo{6. Leer no es natural}
+6.1 & \G{No dificultar la lectura}: nada de fuentes diminutas. & \arr & Había textos de 10 y 11 px y números con contraste 2.8; ahora el mínimo es 12 px y el contraste, 4.5 o más\\
+6.2 & \G{Vocabulario reducido y consistente}. & \arr & ``Dama a b3'' en lugar de ``15. Db3''. Se quitó ``Stockfish'' de los textos; solo queda, explicado, en ``¿Cómo lo sabe IAjedrez?''\\
+6.3 & \G{Dar formato para escanear}: títulos, listas, tablas. & \si & Títulos, listas y palabras destacadas\\
+6.4 & \G{Minimizar el texto en prosa}. & \si & Ningún párrafo pasa de dos o tres líneas\\
+6.5 & \G{Instrucciones con el mínimo texto}. & \arr & ``¿Qué debí jugar?'' tenía tres oraciones; ahora dice ``Mueve una pieza en el tablero para probar tu idea''\\
+6.6 & \G{Resumen primero; el detalle, a pedido}. & \si & ``¿Cómo lo sabe IAjedrez?'' está cerrado hasta que se pulsa\\
+\capitulo{7. Nuestra atención es limitada; nuestra memoria, imperfecta}
+7.1 & \G{La memoria de trabajo retiene de 3 a 5 elementos}. & \si & 4 pestañas; se comparan 4 jugadas\\
+7.2 & \G{No obligar a recordar el estado ni lo ya hecho}. & \si & La jugada que se revisa queda marcada y lo revisado lleva \ding{51}\\
+7.3 & \G{Evitar modos, o indicar claramente el modo activo}. & \si & La barra sobre el tablero cambia de color y de nombre: ``Tu partida'', ``Probando tú''\ldots\\
+7.4 & \G{Mostrar la consulta junto a sus resultados}. & \si & Cada respuesta del chat va debajo de su pregunta\\
+7.5 & \G{Instrucciones de varios pasos, visibles mientras se ejecutan}. & \si & ``Tu turno: busca algo mejor que dama a b3'' sigue visible mientras se piensa\\
+7.6 & \G{La consistencia mejora el aprendizaje}. & \si & El tablero no cambia de tamaño ni de lugar entre pestañas\\
+\capitulo{8. Los límites de la atención moldean el pensamiento y la acción}
+8.1 & \G{La herramienta no debe llamar la atención}. & \si & Tablero al centro, sin adornos ni animaciones\\
+8.2 & \G{Mostrar qué ya se hizo y qué falta}. & \si & ``Revisaste 1 de 6'' y barra de avance\\
+8.3 & \G{Rastro de información fuerte}: cada opción dice a dónde lleva. & \si & Las pestañas son las preguntas del jugador: ``¿Qué pasó?'', ``¿Qué debí jugar?''\\
+8.4 & \G{Mostrar el camino desde la primera pantalla}. & \si & Las 3 cosas que se pueden hacer y un botón para empezar\\
+8.5 & \G{Retroalimentar el progreso y permitir retroceder}. & \si & ``Volver a la partida'', ``Deshacer'' y ``Error anterior''\\
+8.6 & \G{Ayudar a recordar los pasos finales}. & \arr & El último error no tenía cómo cerrarse; ahora se puede ``Marcar como revisado''\\
+\end{longtable}}
+\end{document}

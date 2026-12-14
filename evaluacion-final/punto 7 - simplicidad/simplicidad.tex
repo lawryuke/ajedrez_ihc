@@ -1,0 +1,63 @@
+\documentclass[10pt,a4paper]{article}\usepackage[margin=1.5cm,top=1.2cm,bottom=1.4cm]{geometry}\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{lmodern}\usepackage[table]{xcolor}\usepackage{booktabs,array,graphicx,tikz}\graphicspath{{capturas/}}
+\definecolor{azul}{HTML}{1F4E79}\definecolor{fondo}{HTML}{E9EFF6}\definecolor{gris}{HTML}{5F6B73}\definecolor{linea}{HTML}{C9D2DC}\definecolor{morado}{HTML}{7A1FA2}
+\setlength{\parindent}{0pt}\pagestyle{plain}\renewcommand{\familydefault}{\sfdefault}\hyphenpenalty=10000\exhyphenpenalty=10000\setlength{\fboxsep}{0pt}
+\newcommand{\tit}[1]{{\large\textbf{\textcolor{azul}{#1}}}\\[4pt]}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\eti}[1]{\tikz[baseline=(m.base)]\node[fill=morado,text=white,font=\bfseries\scriptsize,rounded corners=2pt,inner sep=2.5pt] (m) {#1};}
+\newcommand{\cab}[1]{{\Large\textbf{#1}} \hfill {\small Interacción Humano-Computador}\\[2pt]
+{\large IAjedrez} \hfill {\small Prof. Ana María Cuadros Valdivia}\\[4pt]
+\textbf{Ccalluchi Lopez, Luis Alberto} \quad·\quad \textbf{Miramira Bellido, Rimsky Augusto} \hfill {\small diciembre de 2026}\par}
+\begin{document}
+\cab{Simplicidad de la interfaz}
+
+\vspace{10pt}
+Se quitó lo que no ayudaba a las tres tareas y lo que aparecía repetido.
+
+\vspace{8pt}
+\begin{center}\begin{minipage}{0.84\linewidth}\textbf{\textcolor{gris}{Antes}}\\[2pt]\fcolorbox{linea}{white}{\includegraphics[width=\linewidth]{antes}}\\[8pt]
+\textbf{\textcolor{morado}{Ahora}}\\[2pt]\fcolorbox{linea}{white}{\includegraphics[width=\linewidth]{ahora}}\end{minipage}\end{center}
+
+\vspace{8pt}
+\tit{Cuánto texto se ve en cada pestaña}
+\begin{center}\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}lrrr@{}}\toprule
+\textbf{Pestaña} & \textbf{Palabras antes} & \textbf{Palabras ahora} & \textbf{Cambio}\\\midrule
+¿Qué pasó? & 273 & 252 & $-$8\,\%\\
+¿Qué debí jugar? & 255 & 169 & $-$34\,\%\\
+Comparar & 278 & 235 & $-$15\,\%\\
+Cómo sigue & 290 & 199 & $-$31\,\%\\
+\bottomrule\end{tabular}\end{center}
+{\small Palabras visibles sin desplazarse, sin contar el tablero. Antes parte de la explicación quedaba oculta más abajo, así que la reducción real es mayor en ``¿Qué pasó?'' y ``Comparar''.}
+
+\newpage
+\tit{Qué se quitó}
+\begin{center}\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}L{8.6cm}L{8.6cm}@{}}\toprule
+\textbf{Elemento} & \textbf{Por qué}\\\midrule
+Caja para escribir jugadas bajo el tablero & Se prueban moviendo la pieza; exigía saber notación\\
+Panel con la línea, la posición y la respuesta del rival & Repetía lo que ya dicen las flechas y la explicación\\
+Notación (15.~Db3, ??, ?!) y su leyenda & Ahora dice ``dama a b3'', y un punto marca el error\\
+Etiquetas ``Error grave'' y ``Error 2 de 6'' & El punto ya dice la gravedad, y ``Tus errores'' lleva la cuenta\\
+Preguntas sugeridas que repetían las pestañas & ``¿Qué debí jugar?'' estaba dos veces en la pantalla\\
+Título y nota al pie del chat & La caja de texto ya dice ``Pregunta sobre\ldots''\\
+Botón ``Ver la amenaza paso a paso'' & Hacía lo mismo que la pestaña ``Cómo sigue''\\
+Botones para ir al inicio y al final & Ninguna tarea los usa; la lista de jugadas ya lo permite\\\bottomrule
+\end{tabular}\end{center}
+
+\vspace{16pt}
+\tit{Qué se queda aunque no sea indispensable para las tres tareas}
+Cada uno responde a una necesidad que salió de las entrevistas.
+
+\vspace{4pt}
+\begin{center}\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}L{5.2cm}L{12cm}@{}}\toprule
+\textbf{Elemento} & \textbf{Necesidad}\\\midrule
+Cómo fue la partida & N6: encontrar primero lo importante\\
+Jugadas & N6: ir rápido a la jugada que interesa\\
+Cómo sigue & N4: anticipar qué puede responder el rival\\
+Preguntas & N5: explorar dudas y volver al análisis sin perder el contexto\\
+¿Cómo lo sabe IAjedrez? & N3: comprobar si la respuesta es confiable. Está cerrado hasta que se pide\\
+Importar partida & N2: compartir la partida sin tomar capturas\\\bottomrule
+\end{tabular}\end{center}
+
+\vspace{10pt}
+Si en las pruebas nadie usa o mira alguno de estos elementos, se evaluará quitarlo.
+\end{document}
