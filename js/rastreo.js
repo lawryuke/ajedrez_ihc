@@ -13,6 +13,8 @@ const param = new URLSearchParams(location.search).get('rastreo');
 if(param === null) return;
 const MODO = param === 'raton' ? 'raton' : 'camara';
 const PRUEBA = param === 'prueba';
+// Con &diagnostico se puede guardar el detalle de la calibración para revisar por qué falla la cámara.
+const DIAGNOSTICO = PRUEBA || new URLSearchParams(location.search).has('diagnostico');
 const WEBGAZER = 'https://cdn.jsdelivr.net/npm/webgazer@3.4.0/dist/webgazer.js';
 const SIMPLEHEAT = 'https://cdn.jsdelivr.net/npm/simpleheat@1.0.0/simpleheat.js';
 const CAPTURA = 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js';
@@ -46,18 +48,18 @@ const NOMBRE_AOI = Object.fromEntries(AOIS.map(a => [a.id, a.nombre]));
 //   camino: áreas que debería mirar, en orden
 // `sub` son las subtareas del análisis jerárquico. Cada una termina cuando se cumple su condición `hasta`, y la última
 // con «Terminé». Donde solo se lee o se mira no hay una acción que marque el cambio: esas subtareas van juntas.
-const ERROR = 28;   // dama a b3, la jugada 15 de la partida de ejemplo
+const ERROR = 14;   // dama a b3, la jugada 8 de la partida de ejemplo
 const TAREAS = [
-  {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Averigua por qué tu jugada 15 (dama a b3) fue un error y qué hizo el rival después.',
+  {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Averigua por qué tu jugada 8 (dama a b3) fue un error y qué hizo el rival después.',
     esperado: {segundos: 60, camino: ['errores', 'explicacion', 'tablero']},
     sub: [{n: '1.1', txt: 'Elegir el error', hasta: e => e.jugada === ERROR},
       {n: '1.2 y 1.3', txt: 'Entender el error y ver qué hizo el rival'}]},
-  {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: 'Compara tu jugada 15 (dama a b3) con otra jugada posible y decide cuál era mejor.',
+  {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: 'Compara tu jugada 8 (dama a b3) con otra jugada posible y decide cuál era mejor.',
     esperado: {segundos: 80, camino: ['errores', 'pasos', 'explicacion', 'tablero']},
     sub: [{n: '2.1', txt: 'Abrir la comparación', hasta: e => e.jugada === ERROR && e.paso === 'comparar'},
       {n: '2.2', txt: 'Revisar las jugadas', hasta: e => e.jugada === ERROR && e.paso === 'comparar' && e.tarjeta},
       {n: '2.3 y 2.4', txt: 'Verlas en el tablero y decidir'}]},
-  {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'En lugar de tu jugada 15 (dama a b3), prueba en el tablero una idea tuya y averigua qué respondería el rival.',
+  {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'En lugar de tu jugada 8 (dama a b3), prueba en el tablero una idea tuya y averigua qué respondería el rival.',
     esperado: {segundos: 50, camino: ['errores', 'pasos', 'tablero', 'explicacion']},
     sub: [{n: '3.1', txt: 'Preparar el tablero', hasta: e => e.jugada === ERROR && (e.paso === 'mejor' || e.probando)},
       {n: '3.2', txt: 'Mover la pieza', hasta: e => e.jugada === ERROR && e.movio},
@@ -113,7 +115,7 @@ const PANEL = '#revision';
 const DESPLAZABLES = [PANEL, '#lista'];
 function copiarPantalla(){
   const b = document.body.cloneNode(true);
-  b.querySelectorAll('script, dialog, style, #rastreo-ui, [id^="webgazer"]').forEach(x => x.remove());
+  b.querySelectorAll('script, dialog, style, #rastreo-ui, #rz-video, [id^="webgazer"]').forEach(x => x.remove());
   return {html: b.innerHTML, scroll: DESPLAZABLES.map(q => (document.querySelector(q) || {}).scrollTop || 0)};
 }
 function verPantalla(){
@@ -161,7 +163,7 @@ function alMirar(x, y){
   R.ultima = {x, y, t: performance.now()};
   if(R.pruebaN) R.pruebaN();
   const p = $('rastreo-punto');
-  if(p && (R.fase === 'validacion' || R.fase === 'prueba')){ p.style.transform = `translate(${x}px,${y}px)`; }
+  if(p && R.fase === 'prueba'){ p.style.transform = `translate(${x}px,${y}px)`; }
   if(R.validando) R.validando.push([x, y]);
 }
 // Anota en qué momento termina cada subtarea. Si alguien se salta una, su tiempo queda en la siguiente.
@@ -207,10 +209,20 @@ async function iniciarCaptura(){
     return;
   }
   if(!window.webgazer) await cargarScript(WEBGAZER);
-  await webgazer.setRegression('ridge').setGazeListener(d => { if(d) alMirar(d.x, d.y); }).saveDataAcrossSessions(false).begin();
-  webgazer.showVideoPreview(true).showPredictionPoints(false).applyKalmanFilter(true);
+  // WebGazer pone la cámara y la detección de la cara; la mirada la calcula mirada.js.
+  // Más nitidez que la de fábrica (640×480): cada ojo ocupa más píxeles.
+  webgazer.params.camConstraints = {video: {width: {ideal: 960}, height: {ideal: 720}, aspectRatio: {ideal: 4 / 3}, facingMode: 'user'}};
+  webgazer.addRegressionModule('iaj', IAJ.mirada.Modulo);
+  IAJ.mirada.usarIris();
+  await webgazer.setRegression('iaj').setGazeListener(d => { if(d) alMirar(d.x, d.y); }).saveDataAcrossSessions(false).begin();
+  const v = document.getElementById('webgazerVideoFeed'), c = document.getElementById('webgazerVideoContainer');
+  if(v && v.videoWidth && c){
+    const alto = Math.round(320 * v.videoHeight / v.videoWidth);
+    c.style.height = alto + 'px'; webgazer.setVideoViewerSize(320, alto);
+  }
+  webgazer.showVideoPreview(true).showPredictionPoints(false);
 }
-const verVideo = v => { if(MODO === 'camara' && window.webgazer){ webgazer.showVideoPreview(v); webgazer.showFaceOverlay(v); webgazer.showFaceFeedbackBox(v); } };
+const verVideo = v => { if(MODO === 'camara' && window.webgazer){ webgazer.showVideoPreview(v); webgazer.showFaceOverlay(v); webgazer.showFaceFeedbackBox(v); colocarVideo(v); } };
 
 // ---------- Fijaciones (I-DT: dispersión + duración mínima) ----------
 function fijaciones(muestras){
@@ -330,10 +342,64 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rz-visor-img{flex:1;min-height:0;display:flex;justify-content:center}
 .rz-visor-img canvas{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 #rastreo-aviso{color:#c0362c;font-size:13px}
-#webgazerVideoContainer{z-index:2147483600 !important;top:auto !important;bottom:16px !important;left:calc(30% - 160px) !important;border-radius:10px;overflow:hidden;box-shadow:0 6px 20px #0004;pointer-events:none}
+#webgazerVideoContainer{z-index:2147483600 !important;left:var(--rz-vx,30%) !important;top:var(--rz-vy,80%) !important;transform:translate(-50%,-50%) scale(var(--rz-ve,1));border-radius:10px;overflow:hidden;box-shadow:0 6px 20px #0004;pointer-events:none}
+#rz-video{position:fixed;z-index:2147483601;left:var(--rz-vx);top:var(--rz-vy);transform:translate(-50%,-50%);cursor:move;touch-action:none}
+#rz-video[hidden]{display:none}
+#rz-video button{position:absolute;top:3px;right:3px;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:#15233acc;color:#fff;font:700 16px/1 system-ui,sans-serif;cursor:pointer}
+.rz-guia.rz-breve>:not(#rz-cal-n){display:none}
+.rz-punto.rz-aprende{animation:rz-aprende 1.2s ease-out forwards}
+@keyframes rz-aprende{from{transform:scale(1.5)}to{transform:scale(.55)}}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', '<div id="rastreo-ui" aria-live="polite"></div>');
 const UI = $('rastreo-ui');
+
+// Video de la cámara: se arrastra y se achica. Cada pantalla recuerda cómo quedó, para que salga igual con todos.
+const CLAVE_VIDEO = 'iaj-rastreo-video';
+document.body.insertAdjacentHTML('beforeend', '<div id="rz-video" title="Arrastra para mover el video" hidden><button type="button" data-video></button></div>');
+const ASA = $('rz-video');
+let VID = {};
+try{ VID = JSON.parse(localStorage.getItem(CLAVE_VIDEO)) || {}; }catch(e){}
+const videoDe = () => R.fase === 'calibracion' ? 'calibracion' : 'prueba';
+function colocarVideo(visible = !ASA.hidden){
+  const c = $('webgazerVideoContainer');
+  ASA.hidden = !visible || !c;
+  if(ASA.hidden) return;
+  const cal = videoDe() === 'calibracion', v = VID[videoDe()] || {x: cal ? .5 : .3, y: cal ? .7 : 1};
+  const e = v.mini ? .3 : cal ? .75 : 1, w = c.offsetWidth * e, h = c.offsetHeight * e, m = 8;
+  const x = Math.min(innerWidth - w / 2 - m, Math.max(w / 2 + m, v.x * innerWidth));
+  const y = Math.min(innerHeight - h / 2 - m, Math.max(h / 2 + m, v.y * innerHeight));
+  const raiz = document.documentElement.style;
+  raiz.setProperty('--rz-vx', x + 'px'); raiz.setProperty('--rz-vy', y + 'px'); raiz.setProperty('--rz-ve', e);
+  ASA.style.width = w + 'px'; ASA.style.height = h + 'px';
+  const b = ASA.firstElementChild;
+  b.textContent = v.mini ? '+' : '–';
+  b.title = v.mini ? 'Agrandar el video' : 'Achicar el video';
+  b.setAttribute('aria-label', b.title);
+  return {...v, px: x, py: y};
+}
+function guardarVideo(cambio){
+  const v = colocarVideo();
+  if(!v) return;
+  VID[videoDe()] = {x: v.px / innerWidth, y: v.py / innerHeight, mini: !!v.mini, ...cambio};
+  try{ localStorage.setItem(CLAVE_VIDEO, JSON.stringify(VID)); }catch(e){}
+  colocarVideo();
+}
+ASA.addEventListener('pointerdown', e => {
+  if(e.button || e.target.closest('button')) return;
+  const v = colocarVideo(), dx = e.clientX - v.px, dy = e.clientY - v.py;
+  ASA.setPointerCapture(e.pointerId);
+  const mover = m => guardarVideo({x: (m.clientX - dx) / innerWidth, y: (m.clientY - dy) / innerHeight});
+  const fin = () => { ASA.removeEventListener('pointermove', mover); guardarVideo({}); };
+  ASA.addEventListener('pointermove', mover);
+  ASA.addEventListener('lostpointercapture', fin, {once: true});
+});
+addEventListener('resize', () => colocarVideo());
+// WebGazer aprende de cada clic y movimiento del ratón: los que se hacen sobre el video no deben contar.
+['click', 'mousemove'].forEach(tipo => addEventListener(tipo, e => {
+  if(!(e.target instanceof Element) || !e.target.closest('#rz-video')) return;
+  e.stopPropagation();
+  if(tipo === 'click' && e.target.closest('[data-video]')) guardarVideo({mini: !(VID[videoDe()] || {}).mini});
+}, true));
 
 function pintar(html){ UI.innerHTML = html; }
 
@@ -357,28 +423,85 @@ function pantallaInicio(){
   $('rz-ok').addEventListener('change', e => { UI.querySelector('[data-rz="empezar"]').disabled = !e.target.checked; });
 }
 
-// Calibración: 9 puntos, 5 clics en cada uno mirándolo. Cada clic entrena a WebGazer.
-const PUNTOS = [[10,10],[50,10],[90,10],[10,50],[50,50],[90,50],[10,90],[50,90],[90,90]];
+// Calibración: 13 puntos, de uno en uno. Con un clic empieza a aprender, mientras la persona sigue mirando el punto.
+const PUNTOS = [[50,50],[5,7],[50,7],[95,7],[73,28],[27,28],[5,50],[95,50],[73,72],[27,72],[5,93],[50,93],[95,93]];
+const esperar = ms => new Promise(ok => setTimeout(ok, ms));
 function pantallaCalibracion(){
-  R.fase = 'calibracion';
-  R.clicsCal = PUNTOS.map(() => 0);
+  R.fase = 'calibracion'; R.calibrado = false; R.cal = 0; R.calOcupado = false;
+  IAJ.mirada.otraVez();
+  if(DIAGNOSTICO) IAJ.mirada.diagnosticar();
   pintar(`<div class="rz-capa" style="background:#fff"></div>
-    <div class="rz-guia" style="top:30%"><h2 style="margin:0 0 6px">Calibración</h2><p>Mira cada punto rojo y haz <b>5 clics</b> sobre él sin dejar de mirarlo. Se pondrá verde.</p><p class="rz-sub">Comprueba en el video de abajo que tu cara se ve dentro del recuadro.</p></div>
-    ${PUNTOS.map(([x, y], k) => `<button class="rz-punto" data-cal="${k}" style="left:${x}%;top:${y}%" aria-label="Punto ${k + 1}">5</button>`).join('')}`);
+    <div class="rz-guia" style="top:30%"><h2 style="margin:0 0 6px">Calibración</h2><p>Haz <b>un clic</b> en el punto rojo y <b>sigue mirándolo</b> hasta que pase al siguiente.</p><p class="rz-sub">No muevas la cabeza. Comprueba en el video que tu cara se ve dentro del recuadro.</p><p class="rz-sub" id="rz-cal-n" aria-live="polite"></p></div>
+    <button class="rz-punto" data-cal></button>`);
+  colocarVideo(MODO === 'camara' && !!window.webgazer);
+  ponerPunto();
 }
-function pantallaValidacion(){
+function ponerPunto(){
+  const b = UI.querySelector('[data-cal]'), [x, y] = PUNTOS[R.cal];
+  b.classList.remove('rz-aprende'); b.style.left = x + '%'; b.style.top = y + '%';
+  b.setAttribute('aria-label', `Punto ${R.cal + 1} de ${PUNTOS.length}`);
+  $('rz-cal-n').textContent = `Punto ${R.cal + 1} de ${PUNTOS.length}`;
+}
+async function aprenderPunto(b){
+  if(R.calOcupado) return;
+  R.calOcupado = true;
+  const k = R.cal, [x, y] = PUNTOS[k], m = IAJ.mirada, vigente = () => R.fase === 'calibracion' && b.isConnected;
+  // La explicación y el video se van con el primer clic: a partir de ahí solo distraen.
+  if(!ASA.hidden) verVideo(false);
+  UI.querySelector('.rz-guia').classList.add('rz-breve');
+  b.classList.add('rz-aprende');
+  await esperar(150);
+  m.tomar(x / 100 * innerWidth, y / 100 * innerHeight, k);
+  const desde = performance.now();
+  while(performance.now() - desde < 2600 && (performance.now() - desde < 1100 || m.cuantas(k) < 10)) await esperar(50);
+  m.soltar();
+  if(!vigente()) return;
+  R.calOcupado = false;
+  if(m.cuantas(k) < 4){
+    m.descartar(k); ponerPunto(); verVideo(true);
+    $('rz-cal-n').textContent = 'No se vio bien tu cara. Acomódate y haz clic otra vez en el mismo punto.';
+    return;
+  }
+  if(++R.cal < PUNTOS.length){ ponerPunto(); return; }
+  b.remove(); $('rz-cal-n').textContent = 'Calculando…';
+  await esperar(60);
+  const modelo = m.aprender();
+  if(!modelo){ pantallaCalibracion(); $('rz-cal-n').textContent = 'No salió bien. Vamos otra vez.'; return; }
+  R.calibrado = true;
+  PRUEBA ? pantallaPrueba() : pantallaValidacion();
+}
+// Comprobación: 5 puntos que el modelo no conoce, sobre las zonas que importan (tablero, panel y lista).
+const COMPROBAR = [[50,35],[84,40],[84,75],[14,60],[40,70]];
+async function pantallaValidacion(){
   R.fase = 'validacion';
   pintar(`<div class="rz-capa" style="background:#fff"></div>
-    <div class="rz-guia" style="top:30%"><h2 style="margin:0 0 6px">Comprobación</h2><p>Mira fijamente el punto del centro durante 5 segundos <b>sin mover el ratón</b>.</p></div>
-    <span class="rz-punto ok" style="left:50%;top:50%;background:#1d5fd6;box-shadow:0 0 0 2px #1d5fd6"></span><span id="rastreo-punto"></span>`);
+    <div class="rz-guia"><h2 style="margin:0 0 6px">Comprobación</h2><p>Van a salir 5 puntos azules. <b>Solo míralos</b>, sin hacer clic y sin mover la cabeza.</p></div>`);
   verVideo(false);
-  setTimeout(() => { R.validando = []; }, 1500);
-  setTimeout(() => {
-    const v = R.validando || []; R.validando = null;
-    const cx = innerWidth / 2, cy = innerHeight / 2;
-    R.precision = v.length ? Math.round(v.reduce((s, [x, y]) => s + Math.hypot(x - cx, y - cy), 0) / v.length) : null;
-    pantallaPrecision();
-  }, 5000);
+  const guia = UI.querySelector('.rz-guia'), vigente = () => R.fase === 'validacion' && guia.isConnected, m = IAJ.mirada;
+  await esperar(3500);
+  if(!vigente()) return;
+  guia.style.visibility = 'hidden';
+  guia.insertAdjacentHTML('afterend', '<span class="rz-punto" style="background:#1d5fd6;box-shadow:0 0 0 2px #1d5fd6"></span>');
+  const b = UI.querySelector('span.rz-punto'), errores = [];
+  for(const [k, [px, py]] of COMPROBAR.entries()){
+    b.style.left = px + '%'; b.style.top = py + '%';
+    const x = px / 100 * innerWidth, y = py / 100 * innerHeight;
+    await esperar(1000);
+    if(!vigente()) return;
+    R.validando = []; m.tomar(x, y, 'c' + k);
+    await esperar(1300);
+    const v = R.validando; R.validando = null; m.soltar();
+    if(!vigente()) return;
+    if(v.length) errores.push(v.reduce((s, [a, c]) => s + Math.hypot(a - x, c - y), 0) / v.length);
+  }
+  R.precision = errores.length >= 3 ? Math.round(errores.reduce((a, v) => a + v, 0) / errores.length) : null;
+  R.diagnostico = DIAGNOSTICO ? {error: R.precision, errores, pantalla: [innerWidth, innerHeight], ...IAJ.mirada.diagnostico()} : null;
+  // El error ya está medido: ahora estos 5 puntos también sirven para aprender.
+  guia.innerHTML = '<p>Calculando…</p>'; guia.style.visibility = ''; b.remove();
+  await esperar(60);
+  if(!vigente()) return;
+  m.aprender();
+  pantallaPrecision();
 }
 function pantallaPrecision(){
   const p = R.precision;
@@ -386,7 +509,7 @@ function pantallaPrecision(){
   pintar(`<div class="rz-capa"><div class="rz-tarjeta">
     <h2>Precisión ${esc(nivel)}</h2>
     <p>${p === null ? 'No llegaron datos de la mirada. Revisa la luz y que tu cara se vea en el video.' : `El error medio fue de <b>${p} px</b> en una pantalla de ${innerWidth}×${innerHeight}. ${p < 220 ? 'Alcanza para las áreas grandes de IAjedrez (tablero, panel, lista).' : 'Conviene recalibrar antes de seguir.'}`}</p>
-    <div class="rz-fila">${PRUEBA ? '<button class="rz-prim" data-rz="prueba">Volver a la prueba de cámara</button>' : `<button class="rz-prim" data-rz="tareas" ${p === null ? 'disabled' : ''}>Empezar las tareas</button>`}<button class="rz-sec" data-rz="recalibrar">Recalibrar</button></div>
+    <div class="rz-fila">${PRUEBA ? '<button class="rz-sec" data-rz="prueba">Volver a la prueba de cámara</button>' : `<button class="rz-prim" data-rz="tareas" ${p === null ? 'disabled' : ''}>Empezar las tareas</button>`}${DIAGNOSTICO ? '<button class="rz-sec" data-rz="diagnostico">Guardar diagnóstico</button>' : ''}<button class="rz-sec" data-rz="recalibrar">Recalibrar</button></div>
   </div></div>`);
 }
 
@@ -412,7 +535,7 @@ function estadoCara(){
   if(!pos || !pos.length || ahora - R.caraT > 1000) return {txt: 'No se detecta tu cara', nivel: 'mal'};
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   pos.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
-  const ancho = (x1 - x0) / v.videoWidth, cx = (x0 + x1) / 2 / v.videoWidth, cy = (y0 + y1) / 2 / v.videoHeight;
+  const ancho = (x1 - x0) / (v.videoHeight * 4 / 3), cx = (x0 + x1) / 2 / v.videoWidth, cy = (y0 + y1) / 2 / v.videoHeight;
   const avisos = [];
   if(ancho < .22) avisos.push('acércate un poco');
   if(ancho > .55) avisos.push('aléjate un poco');
@@ -772,14 +895,7 @@ document.addEventListener('click', e => {
 }, true);
 UI.addEventListener('click', async e => {
   const cal = e.target.closest('[data-cal]');
-  if(cal){
-    const k = +cal.dataset.cal;
-    R.clicsCal[k]++;
-    cal.textContent = Math.max(0, 5 - R.clicsCal[k]);
-    if(R.clicsCal[k] >= 5){ cal.classList.add('ok'); cal.textContent = '✓'; }
-    if(R.clicsCal.every(n => n >= 5)){ R.calibrado = true; setTimeout(PRUEBA ? pantallaPrueba : pantallaValidacion, 400); }
-    return;
-  }
+  if(cal){ aprenderPunto(cal); return; }
   const seq = e.target.closest('[data-seq]');
   if(seq){
     UI.querySelectorAll('[data-seq]').forEach(b => b.setAttribute('aria-pressed', String(b === seq)));
@@ -819,8 +935,9 @@ UI.addEventListener('click', async e => {
     case 'prueba': pantallaPrueba(); break;
     case 'prueba-cal': verVideo(true); pantallaCalibracion(); break;
     case 'prueba-val': pantallaValidacion(); break;
-    case 'prueba-off': if(window.webgazer){ try{ webgazer.end(); }catch(e){} } R.fase = 'fin-prueba'; pintar(`<div class="rz-barra" style="padding:6px 8px 6px 14px"><span style="font-size:12px">Cámara apagada</span><button class="rz-prim" data-rz="nueva">Volver a probar</button></div>`); break;
-    case 'recalibrar': verVideo(true); if(window.webgazer) webgazer.clearData(); pantallaCalibracion(); break;
+    case 'prueba-off': colocarVideo(false); if(window.webgazer){ try{ webgazer.end(); }catch(e){} } R.fase = 'fin-prueba'; pintar(`<div class="rz-barra" style="padding:6px 8px 6px 14px"><span style="font-size:12px">Cámara apagada</span><button class="rz-prim" data-rz="nueva">Volver a probar</button></div>`); break;
+    case 'diagnostico': descargar('diagnostico-mirada.json', JSON.stringify(R.diagnostico), 'application/json'); break;
+    case 'recalibrar': verVideo(true); pantallaCalibracion(); break;
     case 'tareas': crearSesion(); R.tarea = -1; siguienteTarea(); break;
     case 'iniciar': iniciarTarea(); break;
     case 'termine': detenerTarea(); break;

@@ -4,7 +4,7 @@
 // Si el usuario importó una partida (importar.js), se usa esa; si no, la partida de ejemplo.
 (function(){
 const EJEMPLO = {
-  pgn: '[White "Tú"]\n[Black "Rival"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O-O O-O 7. Re1 a6 8. Bb3 Ba7 9. Nbd2 Be6 10. Nf1 h6 11. Ng3 Re8 12. h3 d5 13. exd5 Nxd5 14. Bxd5 Bxd5 15. Qb3 Qd7 16. Qxb7 Rab8 *',
+  pgn: '[White "Tú"]\n[Black "Rival"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. c3 d5 5. exd5 Nxd5 6. O-O Be6 7. Bxd5 Bxd5 8. Qb3 Qd7 9. Qxb7 Rb8 *',
   color: 'w', fuente: 'Lichess', url: ''
 };
 const CLAVE = 'iaj-partida';

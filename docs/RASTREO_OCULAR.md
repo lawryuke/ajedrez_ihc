@@ -36,7 +36,7 @@ Se definen **áreas de interés (AOI)** en la pantalla y se mide sobre cada una:
 
 1. **Definir las AOI:** fichas de errores, texto de «¿Qué pasó?», flechas del tablero, leyenda, «Volver a la partida» y caja del chat.
 2. **Prueba de los 5 segundos:** mostrar la pantalla 5 s y preguntar «¿Qué hace esta herramienta?» y «¿Dónde está tu peor error?». Mide si la propuesta se capta de inmediato.
-3. **Tareas del análisis de tareas:** «Encuentra por qué 15. Db3 fue un error», «Compara con otra jugada». Medir el tiempo hasta la primera fijación en la explicación y en la flecha de amenaza, y si la mirada va del texto al tablero (señal de que el texto y la flecha se apoyan entre sí).
+3. **Tareas del análisis de tareas:** «Encuentra por qué la jugada 8 (dama a b3) fue un error», «Compara con otra jugada». Medir el tiempo hasta la primera fijación en la explicación y en la flecha de amenaza, y si la mirada va del texto al tablero (señal de que el texto y la flecha se apoyan entre sí).
 4. **Comparar versiones:** por ejemplo la v3 con la v4, o con texto y sin flechas. Menos fijaciones para encontrar lo mismo indica un mejor diseño.
 
 ## Herramientas
@@ -73,16 +73,26 @@ En estos modos todos revisan la **partida de ejemplo** y no se guarda la revisi�
 ## Procedimiento de una sesión
 
 1. **Consentimiento:** código anónimo del participante (P01, P02…) y casilla de aceptación. El video se procesa en el navegador y no se guarda ni se envía; solo se guardan coordenadas.
-2. **Calibración (modo cámara):** 9 puntos; el participante mira cada uno y hace 5 clics.
-3. **Validación:** mira el centro 5 s; se calcula el error medio en píxeles. Si es mayor de 220 px se recomienda recalibrar.
+2. **Calibración (modo cámara):** 13 puntos, de uno en uno. El participante hace un clic en cada punto y lo sigue mirando hasta que aparece el siguiente (unos 2 s). El video de la cámara se puede arrastrar y achicar, y se oculta al empezar.
+3. **Validación:** mira 5 puntos nuevos, sin hacer clic, sobre las zonas que importan (tablero, panel y lista). Se calcula el error medio en píxeles. Si es mayor de 220 px se recomienda recalibrar. Después, esos 5 puntos también se usan para aprender.
 4. **Tareas.** Una barra arriba muestra la consigna, el tiempo y el botón «Terminé»:
-   - **T1 · Revisar un error:** por qué 15. Db3 fue un error y qué hizo el rival.
-   - **T2 · Comparar jugadas:** comparar 15. Db3 con otra jugada.
+   - **T1 · Revisar un error:** por qué la jugada 8 (dama a b3) fue un error y qué hizo el rival.
+   - **T2 · Comparar jugadas:** comparar la jugada 8 (dama a b3) con otra jugada.
    - **T3 · Probar una idea:** probar una idea propia en el tablero.
 
    Cada tarea empieza con la app en su estado inicial, igual para todos. Los tiempos y caminos esperados están en `TAREAS`, al inicio de `js/rastreo.js` (los tiempos son provisionales hasta que el equipo haga las tareas y se mida).
 5. **Después de cada tarea:** pregunta de facilidad SEQ (1 muy difícil – 7 muy fácil) y un comentario opcional.
 6. **Resultados:** al terminar se preparan las imágenes de las pantallas (unos 15 s) y se muestran los resultados, que quedan guardados en el navegador. «Nuevo participante» deja todo listo para la siguiente persona.
+
+## Cómo se estima la mirada
+
+WebGazer.js pone la cámara y la detección de la cara. El punto de la mirada lo calcula `js/mirada.js`, código propio, porque el cálculo de WebGazer aprende de cada movimiento del ratón, guarda solo 50 clics (los de las tareas van borrando la calibración) y ajusta 120 valores con 45 ejemplos.
+
+- **Rasgos:** centro del iris (el detector de la cara lo ubica, aunque WebGazer lo trae apagado), recorte de cada ojo, apertura de los párpados y giro de la cabeza. No se usa en qué parte de la imagen está la cara, porque si la persona se acomoda después de calibrar eso descuadra el resultado.
+- **Modelo:** regresión ridge. Prueba varias combinaciones de rasgos y se queda, para cada eje, con la que menos falla en puntos que no usó para aprender. Al recalibrar, los ejemplos anteriores se suman si ayudan.
+- **Solo aprende de la calibración y la comprobación**, nunca del ratón ni de los clics de las tareas. Los parpadeos se descartan.
+
+Comprobado con una cara dibujada cuyos ojos seguían los puntos: entre 33 y 46 px, también al mover la cara después de calibrar. Es una prueba simulada y la cara dibujada no gira la cabeza: con una persona el error es mayor.
 
 ## Qué se calcula
 
