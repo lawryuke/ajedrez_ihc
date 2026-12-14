@@ -107,7 +107,6 @@ kbd{font:600 12px/1 ui-monospace,monospace;border:1px solid currentColor;border-
 .ley svg{width:28px;height:8px}
 .nav{position:relative;display:flex;align-items:center;justify-content:center;gap:6px}
 .nav-b{width:42px;height:38px;border:1px solid var(--line2);background:var(--card);border-radius:10px;font-size:20px;line-height:1;color:var(--ink2)}
-.nav-b.chico{width:34px;font-size:15px}
 .nav-b:hover:not(:disabled){background:var(--blue-s);border-color:#b5cdf7}
 .nav-txt{min-width:170px;text-align:center;display:flex;flex-direction:column;line-height:1.25}
 .nav-txt b{font-size:15px}

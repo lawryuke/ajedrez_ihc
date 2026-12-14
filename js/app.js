@@ -400,11 +400,9 @@ function htmlNav(){
       <div class="nav-txt"><b>${k ? esc(may(v.jugadas[k - 1].etiqueta)) : 'Antes de mover'}</b><small>${v.jugadas.length ? `Paso ${k} de ${v.jugadas.length}` : 'Mueve una pieza'}</small></div>
       <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Paso siguiente" ${k < v.jugadas.length ? '' : 'disabled'}>›</button>`;
   }
-  return `<button type="button" class="nav-b chico" data-acc="ir" data-arg="-1" aria-label="Ir al inicio" ${S.sel < 0 ? 'disabled' : ''}>«</button>
-    <button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Jugada anterior" ${S.sel < 0 ? 'disabled' : ''}>‹</button>
+  return `<button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Jugada anterior" ${S.sel < 0 ? 'disabled' : ''}>‹</button>
     <div class="nav-txt"><b>${S.sel < 0 ? 'Inicio' : esc(may(J[S.sel].etiqueta))}</b><small>${S.sel < 0 ? 'Antes de la primera jugada' : `Jugada ${J[S.sel].numero} de ${J[J.length - 1].numero} · ${J[S.sel].color === YO ? 'tuya' : 'del rival'}`}</small></div>
-    <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Jugada siguiente" ${S.sel >= J.length - 1 ? 'disabled' : ''}>›</button>
-    <button type="button" class="nav-b chico" data-acc="ir" data-arg="${J.length - 1}" aria-label="Ir al final" ${S.sel >= J.length - 1 ? 'disabled' : ''}>»</button>`;
+    <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Jugada siguiente" ${S.sel >= J.length - 1 ? 'disabled' : ''}>›</button>`;
 }
 
 // Evaluación de una posición; undefined mientras Stockfish la calcula.
@@ -961,6 +959,10 @@ $('graf-wrap').addEventListener('click', e => {
   if(e.target.closest('[data-acc]')) return;
   const area = $('graf-area');
   if(!area) return;
+  // Los puntos son pequeños: un clic cerca de uno abre ese error.
+  const lejos = p => { const q = p.getBoundingClientRect(); return Math.abs(q.left + q.width / 2 - e.clientX); };
+  const punto = [...area.querySelectorAll('.gm')].sort((a, b) => lejos(a) - lejos(b))[0];
+  if(punto && lejos(punto) <= 12){ seleccionar(+punto.dataset.arg); return; }
   const r = area.getBoundingClientRect();
   const k = Math.round((e.clientX - r.left) / r.width * J.length);
   seleccionar(Math.max(0, Math.min(J.length, k)) - 1);
