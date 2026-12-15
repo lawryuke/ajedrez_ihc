@@ -313,8 +313,17 @@ function registrarIdea(i, uci){
   if(l.length > 6) l.shift();
   guardar();
 }
+// Entrar a «probar una idea» desde la posición del tablero. Si le toca al rival, primero juega su mejor
+// respuesta: así el jugador mueve sus propias piezas.
+function entrarAProbar(){
+  const fen = fenActual(), e = S.sel >= 0 ? S.evals[S.sel + 1] : null;
+  const r = turnoDe(fen) === RIVAL && e && e.mejor ? movDe(fen, e.mejor, 'motor') : null;
+  S.vista = {tipo: 'explorar', titulo: 'Probando una jugada', fen0: fen, jugadas: r ? [r] : [], paso: r ? 1 : 0, editable: true, esperado: null};
+  S.msgExp = {info: r ? `El rival responde ${r.etiqueta}. Ahora mueve tú: toca una pieza y luego la casilla.` : `Mueve una pieza de las ${COLOR(turnoDe(fen))}: tócala y luego toca la casilla.`};
+}
 function clicTablero(sq, teclado){
   if(!interactivo()) return;
+  // Antes de entrar a probar se pregunta: así nadie cree que cambió su partida.
   if(!S.vista){
     S.msgExp = {info: '¿Quieres probar una jugada desde aquí? Tu partida no cambia.', boton: {txt: 'Sí, probar una jugada', acc: 'explorar-si'}};
     render(); return;
@@ -1208,14 +1217,7 @@ document.addEventListener('click', e => {
       render(); break;
     }
     case 'preguntar': preguntar(arg, true); break;
-    case 'explorar-si': {
-      // Si le toca al rival, primero juega su mejor respuesta: así el jugador mueve sus propias piezas.
-      const fen = fenActual(), e = S.sel >= 0 ? S.evals[S.sel + 1] : null;
-      const r = turnoDe(fen) === RIVAL && e && e.mejor ? movDe(fen, e.mejor, 'motor') : null;
-      S.vista = {tipo: 'explorar', titulo: 'Probando una jugada', fen0: fen, jugadas: r ? [r] : [], paso: r ? 1 : 0, editable: true, esperado: null};
-      S.msgExp = {info: r ? `El rival responde ${r.etiqueta}. Ahora mueve tú: toca una pieza y luego la casilla.` : `Mueve una pieza de las ${COLOR(turnoDe(fen))}: tócala y luego toca la casilla.`};
-      render(); break;
-    }
+    case 'explorar-si': entrarAProbar(); render(); break;
     case 'aviso-no': S.msgExp = ''; render(); break;
     case 'guia': abrirGuia(); break;
     case 'no-era': S.menu = S.menu === +arg ? null : +arg; render(); break;

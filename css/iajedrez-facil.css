@@ -277,3 +277,5 @@
 /* Mismo tamaño para ‹ y › (ancho fijo, texto centrado) y la misma altura y letra que «Siguiente» (.btn-sig). */
 .nav-b.con-txt{width:176px;height:40px;padding:0 12px;justify-content:center;font-size:14px;border-radius:10px}
 @media (max-width:700px){ .nav-b.con-txt{width:150px;font-size:13px} }
+/* Avisos junto al tablero en azul marino; el morado queda solo para el marco y la flecha de «tu idea». */
+.exp-msg.info{color:var(--navy)}
