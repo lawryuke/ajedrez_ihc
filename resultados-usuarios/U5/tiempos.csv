@@ -1,0 +1,4 @@
+﻿participante,modo,tarea,esperado_s,real_s,diferencia_s,camino_en_orden,camino_total,clics,facilidad_1_7,comentario,subtarea_1_s,subtarea_2_s,subtarea_3_s
+U5,camara,Tarea 1 · Revisar un error,60,138.9,78.9,3,3,45,4,,85.7,53.3,
+U5,camara,Tarea 2 · Comparar jugadas,80,75.5,-4.5,4,4,9,6,muchas flechas en el tablero,75.5,,
+U5,camara,Tarea 3 · Probar una idea,50,196.7,146.7,4,4,46,5,estaba esperando feedback del agente en texto natural,,48.3,148.3

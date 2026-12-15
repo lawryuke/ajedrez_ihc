@@ -1,0 +1,4 @@
+﻿participante,modo,tarea,esperado_s,real_s,diferencia_s,camino_en_orden,camino_total,clics,facilidad_1_7,comentario,subtarea_1_s,subtarea_2_s,subtarea_3_s
+U2,camara,Tarea 1 · Revisar un error,60,73.1,13.1,3,3,2,4,,73.1,,
+U2,camara,Tarea 2 · Comparar jugadas,80,150.9,70.9,4,4,20,7,,150.9,,
+U2,camara,Tarea 3 · Probar una idea,50,103.4,53.4,3,4,19,4,,103.4,,
