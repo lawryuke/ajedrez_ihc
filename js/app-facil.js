@@ -145,7 +145,9 @@ function prepararPaso(){
   if(S.paso === 'que') S.vista = null;
   else if(S.paso === 'mejor'){
     if(g.revelado[S.sel] || d.esMejor){
-      S.vista = d.antes && d.antes.pv && d.antes.pv.length ? vistaLinea('mejor', 'La mejor jugada y cómo sigue', d.j.fenAntes, d.antes.pv, 6, 1) : null;
+      // Varias opciones en la misma posición, no la continuación: el tablero muestra solo la jugada elegida.
+      cargarCandidatas(S.sel);
+      S.vista = vistaOpcion(d);
     } else {
       S.vista = {tipo: 'intento', titulo: 'Tu turno: busca algo mejor que ' + d.j.etiqueta, fen0: d.j.fenAntes, jugadas: [], paso: 0, editable: true};
     }
@@ -159,7 +161,11 @@ function prepararPaso(){
 function cargarCandidatas(i){
   if(S.cand[i] || i < 0) return;
   S.cand[i] = 'cargando';
-  C.cargar(i).then(l => { S.cand[i] = l; l.forEach(c => sembrar(c.fen, c.ev, (c.pv || []).slice(1))); render(); }).catch(() => { S.cand[i] = 'error'; render(); });
+  C.cargar(i).then(l => {
+    S.cand[i] = l; l.forEach(c => sembrar(c.fen, c.ev, (c.pv || []).slice(1)));
+    if(i === S.sel && S.paso === 'mejor' && (!S.vista || S.vista.tipo === 'mejor')) S.vista = vistaOpcion(datos(i));
+    render();
+  }).catch(() => { S.cand[i] = 'error'; render(); });
 }
 function opcionesComparar(i){
   const d = datos(i), out = [];
@@ -231,9 +237,21 @@ const interactivo = () => {
 };
 
 // ---------- Acciones ----------
+// «¿Qué debí jugar?»: la opción elegida (S.opMejor, o la mejor si no eligió ninguna), sola en el tablero.
+function opcionesMejor(d){
+  const cand = S.cand[S.sel];
+  return Array.isArray(cand) ? cand : (d.mejorUci && !d.esMejor ? [{uci: d.mejorUci, ev: d.antes}] : []);
+}
+function vistaOpcion(d){
+  const ops = opcionesMejor(d);
+  const uci = S.opMejor && ops.some(o => o.uci === S.opMejor) ? S.opMejor : ops.length ? ops[0].uci : null;
+  const m = uci ? movDe(d.j.fenAntes, uci, 'motor') : null;
+  if(!m) return null;
+  return {tipo: 'mejor', titulo: may(m.etiqueta) + ' en lugar de ' + d.j.etiqueta, fen0: d.j.fenAntes, jugadas: [m], paso: 1, editable: false, uci};
+}
 function seleccionar(i){
   S.sel = Math.max(-1, Math.min(J.length - 1, i));
-  S.paso = 'que'; S.comp = 'tuya'; S.vista = null; S.pick = null; S.tocado = true; S.msgExp = ''; S.menu = null;
+  S.paso = 'que'; S.comp = 'tuya'; S.vista = null; S.pick = null; S.tocado = true; S.msgExp = ''; S.menu = null; S.opMejor = null;
   render();
 }
 function irPaso(p){
@@ -485,13 +503,13 @@ function htmlNav(){
     const v = S.vista, k = v.paso;
     const meta = v.tipo === 'explorar' ? `<label class="meta"><span>¿Qué esperas conseguir?</span><select id="meta"><option value="">Elegir…</option>${ESPERAS.map(e => `<option value="${e.id}" ${v.esperado === e.id ? 'selected' : ''}>${e.txt}</option>`).join('')}</select></label>` : '';
     const deshacer = v.tipo === 'explorar' ? `<button type="button" class="btn-sec deshacer" data-acc="deshacer" ${k ? '' : 'disabled'}>↶ Deshacer</button>` : '';
-    return deshacer + meta + `<button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Paso anterior" ${k ? '' : 'disabled'}>‹</button>
+    return deshacer + meta + `<button type="button" class="nav-b con-txt" data-acc="mover" data-arg="-1" aria-label="Paso anterior" ${k ? '' : 'disabled'}><span aria-hidden="true">‹</span> Jugada anterior</button>
       <div class="nav-txt"><b>${k ? esc(may(v.jugadas[k - 1].etiqueta)) : 'Antes de mover'}</b><small>${v.jugadas.length ? `Paso ${k} de ${v.jugadas.length}` : 'Mueve una pieza'}</small></div>
-      <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Paso siguiente" ${k < v.jugadas.length ? '' : 'disabled'}>›</button>`;
+      <button type="button" class="nav-b con-txt" data-acc="mover" data-arg="1" aria-label="Paso siguiente" ${k < v.jugadas.length ? '' : 'disabled'}>Jugada siguiente <span aria-hidden="true">›</span></button>`;
   }
-  return `<button type="button" class="nav-b" data-acc="mover" data-arg="-1" aria-label="Jugada anterior" ${S.sel < 0 ? 'disabled' : ''}>‹</button>
+  return `<button type="button" class="nav-b con-txt" data-acc="mover" data-arg="-1" aria-label="Jugada anterior" ${S.sel < 0 ? 'disabled' : ''}><span aria-hidden="true">‹</span> Jugada anterior</button>
     <div class="nav-txt"><b>${S.sel < 0 ? 'Inicio' : esc(may(J[S.sel].etiqueta))}</b><small>${S.sel < 0 ? 'Antes de la primera jugada' : `Jugada ${J[S.sel].numero} de ${J[J.length - 1].numero} · ${J[S.sel].color === YO ? 'tuya' : 'del rival'}`}</small></div>
-    <button type="button" class="nav-b" data-acc="mover" data-arg="1" aria-label="Jugada siguiente" ${S.sel >= J.length - 1 ? 'disabled' : ''}>›</button>`;
+    <button type="button" class="nav-b con-txt" data-acc="mover" data-arg="1" aria-label="Jugada siguiente" ${S.sel >= J.length - 1 ? 'disabled' : ''}>Jugada siguiente <span aria-hidden="true">›</span></button>`;
 }
 
 // Evaluación de una posición; undefined mientras Stockfish la calcula.
@@ -756,7 +774,8 @@ function veredictoIdea(evIdea, d){
 function pasoMejor(d){
   if(!d.antes || !d.mejorUci) return `<p class="cargando"><span class="spin" aria-hidden="true"></span>El análisis todavía no llega a esta jugada.</p>`;
   const mejor = etq(d.j.fenAntes, d.mejorUci);
-  if(d.esMejor) return `<p class="lead">✓ ${esc(may(d.j.etiqueta))} ya era la mejor jugada.</p>${htmlMotivos(X.motivos(X.conceptos(d.j.fenAntes, d.mejorUci), {propio: d.propio}))}`;
+  if(d.esMejor) return `<p class="lead">✓ ${esc(may(d.j.etiqueta))} ya era la mejor jugada.</p>${htmlMotivos(X.motivos(X.conceptos(d.j.fenAntes, d.mejorUci), {propio: d.propio}))}
+    <p class="sub">Otras jugadas que también podías hacer (toca una para verla en el tablero):</p>${htmlOpcionesMejor(d)}`;
   const ideas = (g.intentos[S.sel] || []).map(u => {
     const m = movDe(d.j.fenAntes, u);
     if(!m) return '';
@@ -774,13 +793,26 @@ function pasoMejor(d){
         ${v && v.tipo === 'intento' && v.paso ? '<button type="button" class="btn-sec" data-acc="otra">Probar otra jugada</button>' : ''}
       </div>`;
   }
-  const c = X.conceptos(d.j.fenAntes, d.mejorUci);
-  const linea = X.seguir(d.j.fenAntes, d.antes.pv, 6).jugadas;
-  return `<p class="lead">Era mejor <b>${esc(mejor)}</b>: con ella ${como(d.antes, true)}. Con ${esc(d.j.etiqueta)}, ${como(d.despues, true)}.</p>
-    ${htmlMotivos(X.motivos(c, {propio: d.propio}))}
-    <p class="sub">Cómo seguiría (toca una jugada para verla):</p>
-    <div class="linea">${linea.map((m, k) => `<button type="button" class="pchip ${m.color === YO ? 'yo' : 'riv'} ${S.vista && S.vista.tipo === 'mejor' && S.vista.paso === k + 1 ? 'on' : ''}" data-acc="linpaso-mejor" data-arg="${k + 1}" title="${esc(may(m.etiqueta))}" aria-label="${esc(m.etiqueta)}">${fig(m.corta)}</button>`).join('')}</div>
+  return `<p class="lead">Era mejor <b>${esc(mejor)}</b>. Con ${esc(d.j.etiqueta)}, ${como(d.despues, true)}.</p>
+    <p class="sub">Otras jugadas que podías hacer (toca una para verla en el tablero):</p>
+    ${htmlOpcionesMejor(d)}
     ${ideas ? `<p class="sub">Tus intentos:</p><ul class="ideas">${ideas}</ul>` : ''}`;
+}
+// Las opciones de Stockfish en la misma posición, cada una con su valoración y un motivo; sin jugadas futuras.
+function htmlOpcionesMejor(d){
+  const cand = S.cand[S.sel], ops = opcionesMejor(d);
+  const sel = S.vista && S.vista.tipo === 'mejor' ? S.vista.uci : null;
+  const cards = ops.map((o, k) => {
+    const ev = k === 0 && d.mejorUci && o.uci.slice(0, 4) === d.mejorUci.slice(0, 4) && d.antes ? d.antes : o.ev;
+    const v = ev ? verd(ev) : null;
+    const mo = X.motivos(X.conceptos(d.j.fenAntes, o.uci), {propio: d.propio}).find(m => m.tipo !== 'mal');
+    const tag = k === 0 && !d.esMejor ? 'La mejor' : 'Otra opción';
+    return `<button type="button" class="cj ${sel === o.uci ? 'on' : ''} ${tag === 'La mejor' ? 'mejor' : ''}" data-acc="op-mejor" data-arg="${esc(o.uci)}" aria-pressed="${sel === o.uci}">
+      <span class="cj-cab"><b class="cj-san">${esc(may(etq(d.j.fenAntes, o.uci)))}</b>${v ? chip(v) : ''}<span class="cj-tag">${tag}</span></span>
+      ${mo ? `<span class="cj-crit">${esc(mo.txt)}</span>` : ''}
+    </button>`;
+  }).join('');
+  return `<div class="cjs">${cards}${cand === 'cargando' ? '<div class="cj fantasma"><span class="spin" aria-hidden="true"></span>Buscando otras jugadas…</div>' : ''}</div>`;
 }
 
 function criterio(prop, uci, d){
@@ -881,7 +913,7 @@ function siguiente(d, l, pos){
   if(!d.f || !d.f.propio) return {...otroError, etapa: ''};
   const revelado = g.revelado[S.sel] || d.esMejor;
   if(S.paso === 'que') return {txt: 'Siguiente: ¿qué debí jugar?', acc: 'paso', arg: 'mejor', etapa: 1};
-  if(S.paso === 'mejor' && !revelado) return {txt: 'Siguiente: ver la mejor jugada', acc: 'revelar', etapa: 2};
+  if(S.paso === 'mejor' && !revelado) return {txt: 'Siguiente: ver las mejores jugadas', acc: 'revelar', etapa: 2};
   if(S.paso === 'mejor') return {txt: 'Siguiente: comparar las opciones', acc: 'paso', arg: 'comparar', etapa: 3};
   return {...otroError, etapa: 4};
 }
@@ -1162,6 +1194,7 @@ document.addEventListener('click', e => {
     case 'deshacer': if(S.vista && S.vista.paso){ S.vista.jugadas = S.vista.jugadas.slice(0, S.vista.paso - 1); S.vista.paso--; render(); } break;
     case 'jugar-sug': jugarUsuario(arg); break;
     case 'comp': mostrarComparacion(arg); render(); break;
+    case 'op-mejor': S.opMejor = arg; S.vista = vistaOpcion(datos(S.sel)); render(); break;
     case 'comp-idea': S.paso = 'comparar'; cargarCandidatas(S.sel); compararUci(arg); render(); break;
     case 'mi-jugada': { const d = datos(S.sel); S.vista = {tipo: 'comparar', titulo: 'Mueve una pieza para comparar con ' + d.j.etiqueta, fen0: d.j.fenAntes, jugadas: [], paso: 0, editable: false}; S.comp = null; render(); break; }
     case 'proposito': if(S.sel >= 0){ g.proposito[S.sel] = g.proposito[S.sel] === arg ? null : arg; guardar(); if(S.paso !== 'comparar'){ S.paso = 'comparar'; prepararPaso(); } render(); } break;
@@ -1272,7 +1305,7 @@ window.IAJ.app = {
   ir(i){ seleccionar(i); },
   reiniciar(){
     g = {}; completar();
-    Object.assign(S, {sel: -1, paso: 'que', vista: null, pick: null, verRival: false, comp: 'tuya', flechasQue: {amenaza: true, real: false}, tocado: false, msgExp: '', ultimoScroll: null, menu: null});
+    Object.assign(S, {sel: -1, paso: 'que', vista: null, pick: null, verRival: false, comp: 'tuya', flechasQue: {amenaza: true, real: false}, tocado: false, msgExp: '', ultimoScroll: null, menu: null, opMejor: null});
     $('ver-rival').checked = false; $('pregunta').value = '';
     abrirPrimerError(); render();
   },

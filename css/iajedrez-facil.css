@@ -20,7 +20,7 @@
 .graf-card summary h2{margin:0}
 
 /* Lista: piezas blancas en blanco. */
-.fig-w{color:#fff;-webkit-text-stroke:1px #1e293b;paint-order:stroke fill}
+.fig-w{color:#fff;-webkit-text-stroke:1px var(--navy);paint-order:stroke fill}
 .jug.on .fig-w{-webkit-text-stroke:1px #fff;color:var(--blue)}
 .echip-n{font-weight:500;color:var(--muted);margin-right:1px}
 
@@ -103,17 +103,17 @@
 #j-arriba{flex-direction:row-reverse;text-align:right}
 .tab-zona .jugador b{min-width:0}
 .tab-zona .jugador .jp{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:19px;flex:none}
-.jugador.w .jp{background:#fff;color:#1e293b;border:1.5px solid #aebccd}
-.jugador.b .jp{background:#1f2a3c;color:#fff;border:1.5px solid #1f2a3c}
+.jugador.w .jp{background:#fff;color:var(--navy);border:1.5px solid #aebccd}
+.jugador.b .jp{background:var(--navy);color:#fff;border:1.5px solid var(--navy)}
 .tab-zona .jugador.turno .jp{box-shadow:0 0 0 3px var(--blue-s),0 0 0 5px var(--blue)}
 .jugador.turno::after,#j-abajo.turno::after{position:static;margin:0;top:auto;bottom:auto;font-size:12px;padding:2px 9px}
 
 /* Barra de evaluación: tu parte con el color de tus piezas, y la frase al lado. */
 .ev-barra{width:var(--tb);height:26px;flex:none;display:flex;align-items:center;gap:8px}
 .ev-pista{position:relative;flex:1;height:12px;border-radius:99px;overflow:hidden;border:1px solid #aebccd}
-.ev-pista.yo-w{background:#1f2a3c}.ev-pista.yo-b{background:#fff}
+.ev-pista.yo-w{background:var(--navy)}.ev-pista.yo-b{background:#fff}
 .ev-pista i{position:absolute;inset:0 auto 0 0;transition:width .35s}
-.ev-pista.yo-w i{background:#fff}.ev-pista.yo-b i{background:#1f2a3c}
+.ev-pista.yo-w i{background:#fff}.ev-pista.yo-b i{background:var(--navy)}
 .ev-pista::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed #94a3b8}
 .ev-barra .ev{flex:none}
 .ev-barra .ev-oculta{font-size:12.5px;color:var(--muted);flex:none}
@@ -183,8 +183,8 @@
 .jav.riv svg{background:#4d9a43}
 .jav-pieza{position:absolute;right:-4px;bottom:-4px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;
   font:12px/1 "DejaVu Sans","Segoe UI Symbol",sans-serif;border:1.5px solid}
-.jav-pieza.w{background:#fff;color:#1e293b;border-color:#aebccd}
-.jav-pieza.b{background:#1f2a3c;color:#fff;border-color:#fff}
+.jav-pieza.w{background:#fff;color:var(--navy);border-color:#aebccd}
+.jav-pieza.b{background:var(--navy);color:#fff;border-color:#fff}
 .tab-zona .jugador.turno .jav svg{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue)}
 .jtxt{display:flex;flex-direction:column;gap:3px;min-width:0}
 #j-arriba .jtxt{align-items:flex-end}
@@ -201,8 +201,8 @@
 
 .ev-barra{width:var(--tb);height:30px;flex:none;display:block}
 .evb{position:relative;height:30px;border-radius:9px;overflow:hidden;border:1px solid #9fb0c4}
-.evb.yo-w{background:#1f2a3c}.evb.yo-w i{background:#fff}
-.evb.yo-b{background:#fff}.evb.yo-b i{background:#1f2a3c}
+.evb.yo-w{background:var(--navy)}.evb.yo-w i{background:#fff}
+.evb.yo-b{background:#fff}.evb.yo-b i{background:var(--navy)}
 .evb i{position:absolute;inset:0 auto 0 0;transition:width .35s}
 .evb::after{content:"";position:absolute;left:50%;top:5px;bottom:5px;border-left:1px dashed #94a3b8;opacity:.7}
 .evb-txt{position:absolute;top:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:13.5px;font-weight:700;z-index:1}
@@ -263,3 +263,17 @@
 .msg-q .jref:hover,.msg-q .jref.on{background:#ffffff33}
 .casilla.ref-de{background-image:linear-gradient(#f59e0b55,#f59e0b55)}
 .casilla.ref-a{background-image:linear-gradient(#f59e0b99,#f59e0b99)}
+
+/* Flechas bajo el tablero con texto: «‹ Jugada anterior» y «Jugada siguiente ›» */
+.nav-b.con-txt{width:auto;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.nav-b.con-txt span{font-size:20px;line-height:1}
+/* Colores con un solo papel cada uno:
+   azul marino (--navy) = identidad y lado oscuro (barra de arriba, negras, barra de evaluación);
+   azul vivo (--blue)   = acciones: relleno en la principal («Siguiente»), borde y letra en las secundarias (‹ ›). */
+.nav-b.con-txt{background:var(--blue-s);border:2px solid var(--blue);color:var(--blue-d)}
+.nav-b.con-txt:hover:not(:disabled){background:var(--blue);border-color:var(--blue);color:#fff}
+.nav-b.con-txt:focus-visible{outline:3px solid #9cc0ff;outline-offset:2px}
+.nav-b.con-txt:disabled{background:#eef1f5;border-color:var(--line2);color:#9aa6b6}
+/* Mismo tamaño para ‹ y › (ancho fijo, texto centrado) y la misma altura y letra que «Siguiente» (.btn-sig). */
+.nav-b.con-txt{width:176px;height:40px;padding:0 12px;justify-content:center;font-size:14px;border-radius:10px}
+@media (max-width:700px){ .nav-b.con-txt{width:150px;font-size:13px} }

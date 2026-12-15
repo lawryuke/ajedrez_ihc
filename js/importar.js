@@ -20,9 +20,9 @@ async function pedir(url, tipo){
   return r;
 }
 
-// Link de una partida de Lichess: lichess.org/AbCdEfGh, con o sin /white, /black o el código del jugador.
+// Link de una partida de Lichess: lichess.org/AbCdEfGh o lichess.org/game/AbCdEfGh, con o sin /white, /black o el código del jugador.
 function idLichess(texto){
-  const m = String(texto).match(/lichess\.org\/([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(white|black))?/);
+  const m = String(texto).match(/lichess\.org\/(?:game\/(?:export\/)?)?([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(white|black))?/);
   return m ? {id: m[1], color: m[2] ? m[2][0] : null} : null;
 }
 

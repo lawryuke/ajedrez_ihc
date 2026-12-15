@@ -65,7 +65,7 @@ const TAREAS = [
   {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: '¿Qué jugada era mejor que la tuya?',
     esperado: {segundos: 80, camino: ['pasos', 'explicacion', 'tablero']},
     sub: [{n: '2.1', txt: 'Abrir la mejor jugada o la comparación', hasta: e => e.jugada === R.error && (e.paso === 'comparar' || e.paso === 'mejor')},
-      {n: '2.2', txt: 'Revisar las jugadas', hasta: e => e.jugada === R.error && e.paso === 'comparar' && e.tarjeta},
+      {n: '2.2', txt: 'Revisar las jugadas', hasta: e => e.jugada === R.error && (e.paso === 'comparar' || e.paso === 'mejor') && e.tarjeta},
       {n: '2.3 y 2.4', txt: 'Verlas en el tablero y decidir'}]},
   {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'Mueve otra pieza en lugar de tu error. ¿Qué hace el rival?',
     esperado: {segundos: 50, camino: ['pasos', 'tablero', 'explicacion']},
@@ -962,7 +962,7 @@ document.addEventListener('click', e => {
   if(R.grabando && !e.target.closest('#rastreo-ui')){
     const t = R.sesion.tareas[R.tarea];
     t.clics.push([Math.round(performance.now() - R.inicio), e.clientX, e.clientY, aoiEn(e.clientX, e.clientY), queEs(e.target)]);
-    if(e.target.closest('.cj, [data-acc="mover"]') && IAJ.app.paso().paso === 'comparar') R.tarjeta = true;
+    if(e.target.closest('.cj, [data-acc="mover"]') && ['comparar', 'mejor'].includes(IAJ.app.paso().paso)) R.tarjeta = true;
     // Importar otra partida cambiaría la prueba: se anota el clic, pero no se abre.
     if(e.target.closest('[data-importar]')) e.stopImmediatePropagation();
   }
