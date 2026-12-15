@@ -18,7 +18,9 @@ const DIAGNOSTICO = PRUEBA || new URLSearchParams(location.search).has('diagnost
 const WEBGAZER = 'https://cdn.jsdelivr.net/npm/webgazer@3.4.0/dist/webgazer.js';
 const SIMPLEHEAT = 'https://cdn.jsdelivr.net/npm/simpleheat@1.0.0/simpleheat.js';
 const CAPTURA = 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js';
-const CLAVE = 'iaj-rastreo-sesiones-v2';
+// La versión fácil (IAjedrez_facil.html) guarda sus sesiones aparte: así sus mapas y promedios no se mezclan con los de la original.
+const FACIL = /facil/.test(location.pathname);
+const CLAVE = 'iaj-rastreo-sesiones-v2' + (FACIL ? '-facil' : '');
 const HZ = 30;                                     // muestras por segundo
 const TRAMO = 5000;                                // ms de cada tramo en la evolución temporal de una tarea
 const IDT = MODO === 'raton' ? {disp: 50, min: 120} : {disp: 120, min: 150};   // dispersión (px) y duración mínima (ms)
@@ -27,13 +29,15 @@ const IDT = MODO === 'raton' ? {disp: 50, min: 120} : {disp: 120, min: 150};   /
 // El orden importa: una mirada se asigna a la primera AOI (la más específica) que la contiene.
 const AOIS = [
   {id: 'consigna',    nombre: 'Texto de la tarea',    sel: ['#rastreo-ui .rz-barra']},   // no es parte de IAjedrez: no entra en los mapas
-  {id: 'pasos',       nombre: 'Pestañas / pasos',     sel: ['#view-tabs', '.pasos']},
+  {id: 'pasos',       nombre: 'Pestañas / pasos',     sel: ['#view-tabs', '.pasos', ...(FACIL ? ['.rev-pie'] : [])]},   // en la versión fácil, .rev-pie es el botón «Siguiente»
   {id: 'explicacion', nombre: 'Explicación',          sel: ['.rev', '#revision .paso', '#revision .bienv']},
   {id: 'errores',     nombre: 'Lista de errores',     sel: ['.results-table', '.err-progress', '#errores']},
   {id: 'leyenda',     nombre: 'Leyenda de flechas',   sel: ['#arrow-legend', '#leyenda']},
   {id: 'probar',      nombre: 'Probar una idea',      sel: ['.exp-card', '.meta', '.deshacer']},
   {id: 'navegacion',  nombre: 'Navegación ‹ ›',       sel: ['.board-controls', '#nav']},
   {id: 'modo',        nombre: 'Barra sobre el tablero', sel: ['#modo']},
+  {id: 'jugadores',   nombre: 'Jugadores y reloj',    sel: ['.fila-top .jugadores']},   // solo en la versión fácil
+  {id: 'evaluacion',  nombre: 'Barra de evaluación',  sel: ['#ev-barra']},              // solo en la versión fácil
   {id: 'consulta',    nombre: 'Consulta / chat',      sel: ['#ask-form', '#chat']},
   {id: 'tablero',     nombre: 'Tablero',              sel: ['#board', '#tablero .tablero']},
   {id: 'jugadas',     nombre: 'Lista de jugadas',     sel: ['#tree', '#lista']},
