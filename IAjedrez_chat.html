@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAjedrez — Conversa con tu análisis | Prototipo</title>
+<!--
+  Basado en IAjedrez_prototipo_interactivo.html (mismo diseño, mismo tablero, misma partida de ejemplo).
+  Cambios:
+  - Orden: chat a la izquierda, tablero al centro, jugadas a la derecha.
+  - El chat ocupa la mitad del ancho; el tablero y las jugadas, la otra mitad.
+  - El chat es más ancho y ocupa casi todo el panel; la tabla de errores queda pequeña arriba.
+  - No hay pestañas ni botones de secciones: la persona escribe y la IA reconoce de qué sección habla
+    (¿Qué pasó? · ¿Qué debí jugar? · Comparar · Cómo sigue) y responde con la lógica de esa sección.
+  - Ciclo de aprendizaje por jugada (papers en papers/):
+      Gulf of Envisioning (Subramonyam et al., CHI'24): «Entendí: …» + la sección reconocida, y «No era eso» para corregir.
+      Interactive Reasoning (Pang et al., IUI'26): la persona declara su objetivo y la comparación lo usa.
+      Beyond Code Generation (Zamfirescu-Pereira et al., CHI'25): intentar antes de ver la respuesta (contra el anclaje)
+        y alternativas lado a lado.
+      From Conversation to Human-AI Common Ground (Chen et al., 2026): lo acordado (objetivo, intento, elección, regla)
+        queda visible arriba del chat.
+      DesignTrace (Peng et al., CHI'26): cada idea probada queda como rama en el árbol.
+  - Las evaluaciones son de Stockfish 19 (profundidad 20), calculadas al preparar el prototipo; las respuestas están
+    escritas a partir de esos cálculos. No hay un modelo de lenguaje: el chat reconoce frases con reglas.
+-->
+<style>
+:root{color-scheme:light;--ink:#1c2c42;--muted:#65758a;--line:#dfe5ed;--card:#fff;--page:#f5f7fb;--blue:#1d62d8;--blue-dark:#1445a6;--blue-soft:#eaf2ff;--teal:#147c79;--teal-soft:#e8f6f3;--amber:#ac6411;--amber-soft:#fff4df;--red:#b94840;--red-soft:#fff0ed;--shadow:0 2px 8px rgba(18,42,74,.035),0 12px 36px rgba(18,42,74,.035);--radius:16px}
+*,*::before,*::after{box-sizing:border-box}html{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--page)}body{margin:0;min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #80a8ff;outline-offset:3px}a{color:var(--blue)}
+.topbar{height:71px;background:#182f51;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,2.3vw,36px);gap:20px}.brand{display:flex;align-items:center;gap:13px;min-width:0}.logo{width:40px;height:40px;display:grid;place-items:center;background:#ffffff1f;border:1px solid #ffffff35;border-radius:11px;font:29px Georgia,serif}.brand h1{font-size:17px;letter-spacing:-.02em;margin:0;font-weight:750;white-space:nowrap}.brand small{display:block;color:#bfcfe6;font-size:12px;margin-top:1px}.topmeta{display:flex;align-items:center;gap:10px;font-size:12px}.top-pill{border:1px solid #9fb3d340;background:#fff2;color:#dce9fb;padding:7px 11px;border-radius:24px}.text-btn{color:#e7effe;background:transparent;border:1px solid #aec3e34d;border-radius:10px;padding:9px 12px;font-size:12px}.text-btn:hover{background:#fff2}
+/* El chat (derecha) se lleva el espacio: árbol y tablero más angostos que en el prototipo. */
+.layout{max-width:1920px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.68fr) minmax(170px,.32fr);grid-template-areas:"chat tablero arbol";gap:14px;padding:14px 16px;height:calc(100vh - 71px)}
+.panel{min-width:0;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px 12px;border-bottom:1px solid #e9edf3}.panel-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:740;margin:0;letter-spacing:-.01em}.subtle{color:var(--muted);font-size:12px}.icon-dot{font-size:17px;color:var(--blue)}
+/* Árbol */
+.tree-panel{display:flex;flex-direction:column}.tree-scroll{overflow:auto;padding:12px 10px 14px;flex:1;min-height:0}.tree-list{position:relative;margin-left:10px;padding-left:13px;border-left:2px solid #d4dee9}.tree-entry{position:relative;margin:0 0 4px}.tree-entry::before{content:"";position:absolute;left:-19px;top:13px;width:10px;height:10px;border:2px solid #a3b0c1;background:white;border-radius:50%;z-index:1}.tree-entry.selected::before{border:3px solid var(--blue);background:var(--blue-soft);box-shadow:0 0 0 3px #dfebff}.tree-move{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;min-height:32px;width:100%;background:transparent;color:#3b4a5d;border:1px solid transparent;border-radius:9px;padding:5px 7px;font-size:13px;font-weight:600}.tree-move:hover{background:#f2f6fc}.tree-entry.selected>.tree-move{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;box-shadow:inset 3px 0 var(--blue)}.tree-move.muted{color:#8b98a7}.flag{font-size:11px;font-weight:750;color:var(--amber)}.flag.severe{color:var(--red)}.flag.riv{color:#8b98a7}.branch-wrap{margin:5px 0 8px 9px;border-left:2px solid #b7cef4;padding-left:10px}.branch-label{font-size:10px;color:#718096;text-transform:uppercase;letter-spacing:.09em;font-weight:730;margin:2px 0 5px}.branch-wrap .tree-entry::before{left:-17px;width:8px;height:8px;top:11px}.branch-wrap .tree-move{font-size:12px;min-height:28px}.tree-footer{border-top:1px solid #edf0f5;padding:10px 13px;color:#758397;font-size:11px;line-height:1.5}
+/* Tablero: igual al de IAjedrez_facil.html (marco con coordenadas fuera, piezas Staunty, jugadores arriba,
+   barra de evaluación, marco del color del modo). Estilos copiados de css/iajedrez.css y css/iajedrez-facil.css,
+   acotados a .board-panel para que no choquen con los del chat. */
+.board-panel{display:flex;flex-direction:column;--navy:#162c4e;--blue-s:#eaf1fe;--blue-d:#1446a8;--ink2:#33445c;--line2:#d3dbe6;--violet-s:#f3eefe;--green-s:#e9f7ee}
+.board-panel .tab-zona{flex:1;min-height:0;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 14px 0}
+.board-panel .tab-zona>*{--tb:min(100cqw,100cqh - 92px)}
+.board-panel .fila-top{width:var(--tb);height:48px;flex:none}
+.board-panel .jugadores{width:100%;height:48px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.board-panel .tab-zona.en-vista .jugadores{display:none}
+.board-panel .jugador{display:flex;align-items:center;gap:10px;height:48px;max-width:50%;min-width:0;font-size:15px}
+.board-panel #j-arriba{flex-direction:row-reverse}
+.board-panel .jav{position:relative;width:42px;height:42px;flex:none}
+.board-panel .jav svg{width:100%;height:100%;border-radius:50%;fill:#f1f6ff}
+.board-panel .jav.yo svg{background:#1d8f86}.board-panel .jav.riv svg{background:#4d9a43}
+.board-panel .jav-pieza{position:absolute;right:-4px;bottom:-4px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font:12px/1 "DejaVu Sans","Segoe UI Symbol",sans-serif;border:1.5px solid}
+.board-panel .jav-pieza.w{background:#fff;color:var(--navy);border-color:#aebccd}.board-panel .jav-pieza.b{background:var(--navy);color:#fff;border-color:#fff}
+.board-panel .jugador.turno .jav svg{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue)}
+.board-panel .jtxt{display:flex;flex-direction:column;gap:3px;min-width:0}.board-panel #j-arriba .jtxt{align-items:flex-end}
+.board-panel .jnom{display:flex;align-items:center;gap:6px;min-width:0}.board-panel .jnom b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-panel #j-arriba .jnom,.board-panel #j-arriba .jdet{flex-direction:row-reverse}
+.board-panel .j-tu{font-size:11px;font-weight:700;color:var(--blue-d);background:var(--blue-s);border-radius:99px;padding:1px 7px}
+.board-panel .jturno{background:var(--blue);color:#fff;border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.board-panel .jdet{display:flex;align-items:center;gap:7px;min-height:20px}
+.board-panel .jcap{display:flex;font:15px/1 "DejaVu Sans","Segoe UI Symbol",sans-serif;color:#64748b}.board-panel .jcap span+span{margin-left:-4px}
+.board-panel .jmas{font-size:12.5px;font-weight:700;color:var(--muted)}
+.board-panel .modo{display:flex;align-items:center;gap:10px;border-radius:12px;padding:2px 12px;font-size:13px;height:48px;border:1px solid}
+.board-panel .modo-intento{background:var(--violet-s);border-color:#d8c7fb;color:#3b1d78}
+.board-panel .modo-alt{background:var(--green-s);border-color:#b7e0c5;color:#0f4b26}
+.board-panel .modo-linea{background:#fff7e8;border-color:#f1d29a;color:#5d3b06}
+.board-panel .modo-ic{width:26px;height:26px;border-radius:8px;background:#ffffffb3;display:grid;place-items:center;font-weight:800;flex:none}
+.board-panel .modo-txt{display:flex;flex-direction:column;min-width:0}.board-panel .modo-txt b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.board-panel .modo-txt small{font-size:12px;opacity:.9}
+.board-panel .btn-volver{margin-left:auto;border:1px solid currentColor;background:#fff;color:inherit;border-radius:9px;padding:7px 11px;font-weight:700;font-size:12px;white-space:nowrap}
+.board-panel .ev-barra{width:var(--tb);height:30px;flex:none}
+.board-panel .evb{position:relative;height:30px;border-radius:9px;overflow:hidden;border:1px solid #9fb0c4;background:var(--navy)}
+.board-panel .evb i{position:absolute;inset:0 auto 0 0;background:#fff;transition:width .35s}
+.board-panel .evb::after{content:"";position:absolute;left:50%;top:5px;bottom:5px;border-left:1px dashed #94a3b8;opacity:.7}
+.board-panel .evb-txt{position:absolute;top:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:13.5px;font-weight:700;z-index:1}
+.board-panel .evb-txt.izq{left:0;color:var(--ink)}.board-panel .evb-txt.der{right:0;color:#fff}.board-panel .evb.neutra .evb-txt{font-weight:600}
+#tablero{display:grid;grid-template-columns:20px auto;grid-template-rows:auto 20px;grid-template-areas:"f t" ". c";padding:8px 8px 0 0;border-radius:14px;background:#6b829a;box-shadow:0 2px 12px #12284a2e;transition:background .2s;flex:none}
+#tablero[data-modo="intento"]{background:#7c5bd6}#tablero[data-modo="alt"]{background:#2f8f5b}#tablero[data-modo="linea"]{background:#c28a2c}
+.board-panel .tablero{grid-area:t;position:relative;width:calc(var(--tb) - 28px);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:4px;overflow:hidden;container-type:inline-size;user-select:none}
+.board-panel .marco-filas{grid-area:f;display:flex;flex-direction:column}.board-panel .marco-cols{grid-area:c;display:flex}
+.board-panel .marco-filas span,.board-panel .marco-cols span{flex:1;display:grid;place-items:center;font-size:12px;font-weight:600;color:#e6ecf3}
+.board-panel .casilla{position:relative;display:grid;place-items:center}
+.board-panel .clara{background:#ecebe1}.board-panel .oscura{background:#8ca3b8}
+.board-panel .casilla.ultima{background-image:linear-gradient(#f5cf4a66,#f5cf4a66)}
+.board-panel .pieza{width:92%;height:92%;background:center/contain no-repeat;position:relative;z-index:1;pointer-events:none}
+.pieza.wK{background-image:url(static/piezas/staunty/wK.svg)}.pieza.bK{background-image:url(static/piezas/staunty/bK.svg)}
+.pieza.wQ{background-image:url(static/piezas/staunty/wQ.svg)}.pieza.bQ{background-image:url(static/piezas/staunty/bQ.svg)}
+.pieza.wR{background-image:url(static/piezas/staunty/wR.svg)}.pieza.bR{background-image:url(static/piezas/staunty/bR.svg)}
+.pieza.wB{background-image:url(static/piezas/staunty/wB.svg)}.pieza.bB{background-image:url(static/piezas/staunty/bB.svg)}
+.pieza.wN{background-image:url(static/piezas/staunty/wN.svg)}.pieza.bN{background-image:url(static/piezas/staunty/bN.svg)}
+.pieza.wP{background-image:url(static/piezas/staunty/wP.svg)}.pieza.bP{background-image:url(static/piezas/staunty/bP.svg)}
+.board-panel .flechas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.board-panel .nav{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px 6px}
+.board-panel .nav-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:150px;height:40px;padding:0 10px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--blue-s);border:2px solid var(--blue);color:var(--blue-d)}
+.board-panel .nav-b span{font-size:20px;line-height:1}
+.board-panel .nav-b:hover:not(:disabled){background:var(--blue);color:#fff}
+.board-panel .nav-b:disabled{background:#eef1f5;border-color:var(--line2);color:#9aa6b6}
+.board-panel .nav-txt{min-width:110px;text-align:center;display:flex;flex-direction:column;line-height:1.25}.board-panel .nav-txt b{font-size:15px}.board-panel .nav-txt small{font-size:12px;color:var(--muted)}
+.board-panel .leyenda{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;min-height:20px;font-size:12.5px;color:var(--ink2);padding:0 12px}
+.board-panel .ley{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.board-panel .ley svg{width:28px;height:8px}
+.board-panel .sample-tag{color:#72819a;font-size:10px;text-align:center;padding:2px 12px 10px}
+/* Jugadas nombradas en el texto (como en la versión fácil): subrayadas en ámbar; al pasar el ratón se marcan en el tablero. */
+.jref{font-weight:700;text-decoration:underline 2px #e0a03a;text-underline-offset:3px;border-radius:4px;cursor:pointer;padding:0 1px}
+.jref:hover,.jref.on,.jref:focus-visible{background:#fde9c0;text-decoration-color:#d97706;outline:none}
+.msg.yo .jref{text-decoration-color:#fcd38d}.msg.yo .jref:hover,.msg.yo .jref.on{background:#ffffff33}
+.board-panel .casilla.ref-de{background-image:linear-gradient(#f59e0b55,#f59e0b55)}.board-panel .casilla.ref-a{background-image:linear-gradient(#f59e0b99,#f59e0b99)}
+@media(max-width:1020px){.board-panel .tab-zona{flex:none;container-type:inline-size;height:auto}.board-panel .tab-zona>*{--tb:100cqw}.board-panel .nav-b{width:130px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){#tablero,.board-panel .evb i{transition:none}}
+/* Panel derecho: conversación */
+.right-panel{display:flex;flex-direction:column}
+.right-head{padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #e9edf3}.right-head h2{margin:0;font-size:17px;letter-spacing:-.02em}.right-head p{margin:3px 0 0;color:#74839a;font-size:12px}.ctx-pill{font-size:12px;color:#1445a6;background:var(--blue-soft);border:1px solid #c8d9f7;border-radius:20px;padding:5px 11px;white-space:nowrap;font-weight:700}
+/* Tabla de errores: pequeña y plegable */
+.err-mini{border-bottom:1px solid #e9edf3;font-size:12px}.err-mini summary{cursor:pointer;padding:7px 18px;color:#40516a;font-weight:700;list-style:none;display:flex;align-items:baseline;gap:4px}.err-mini summary::-webkit-details-marker{display:none}.err-mini summary::before{content:"▸";margin-right:6px;color:#8b98a7}.err-mini[open] summary::before{content:"▾"}.err-mini summary span{font-weight:500;color:var(--muted);margin-left:auto}
+.mini-wrap{max-height:132px;overflow:auto;padding:0 18px 8px}.mini-tabla{width:100%;border-collapse:collapse;font-size:12px}.mini-tabla th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#7b8ba0;text-align:left;font-weight:700;padding:3px 6px;position:sticky;top:0;background:#fff}.mini-tabla td{padding:3px 6px;border-top:1px solid #eef1f5;white-space:nowrap}.mini-tabla tbody tr{cursor:pointer}.mini-tabla tbody tr:hover{background:#f6f9ff}.mini-tabla tr.on{background:#edf4ff}.mini-tabla tr.on td:first-child{box-shadow:inset 3px 0 var(--blue)}.kind{font-size:10px;font-weight:750;padding:1px 6px;border-radius:5px;display:inline-block}.kind.danger{color:#a13b38;background:#fff0ec}.kind.riv{color:#55606e;background:#f1f3f6}.dots{letter-spacing:2px;color:#c3cdd9;font-size:11px}.dots b{color:var(--teal)}
+/* Lo acordado (common ground) */
+.acuerdo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 18px;border-bottom:1px solid #e9edf3;background:#fbfcfe;font-size:12px}.acuerdo:empty{display:none}.acuerdo>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.ac{display:inline-flex;gap:5px;align-items:baseline;border:1px solid #bfe3dc;background:var(--teal-soft);color:#1a5d59;border-radius:16px;padding:3px 10px}.ac i{font-style:normal;color:#4f8580;font-size:11px}
+/* Hilo */
+.chat-hilo{flex:1;min-height:0;overflow:auto;padding:16px 20px 18px;display:flex;flex-direction:column;gap:14px;background:#f8fafd;scroll-behavior:smooth}
+.msg{max-width:min(92%,760px);font-size:14px;line-height:1.55}.msg p{margin:0 0 6px}.msg p:last-child{margin-bottom:0}
+.msg.yo{align-self:flex-end;background:var(--blue);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 14px;max-width:70%}
+.msg.ia{align-self:flex-start;background:#fff;border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:12px 15px;box-shadow:0 2px 8px #12284a0a}
+.ia-cab{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;margin-bottom:8px;font-size:12px}.ia-cab .ent{color:var(--muted)}
+.sec{font-weight:750;border-radius:20px;padding:3px 10px;font-size:11px;border:1px solid}.sec-que{color:#8a540f;background:var(--amber-soft);border-color:#f1d7a8}.sec-mejor{color:#107768;background:#e3f6f0;border-color:#9fd3c6}.sec-comparar{color:#1445a6;background:var(--blue-soft);border-color:#c8d9f7}.sec-sigue{color:#5b3fa6;background:#f2eefc;border-color:#d6cbf3}.sec-razon{color:#2d526f;background:#eef4fa;border-color:#cfdef1}.sec-otra{color:#55606e;background:#f1f3f6;border-color:#d5dbe3}
+.link{border:0;background:none;color:var(--blue);padding:0;font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.reparar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 9px;padding:8px 10px;border:1px dashed #c9daf6;border-radius:10px;font-size:12px;color:#40516a}
+.mini{border:1px solid #c9daf6;background:#fff;border-radius:16px;color:#315d99;padding:5px 10px;font-size:12px;font-weight:700}.mini:hover{background:#eaf2ff}.mini.on{background:#eaf2ff;border-color:#82b1ff;color:#124aa9}
+.tu-turno{margin-top:11px;border:1px solid #f1d7a8;background:var(--amber-soft);border-radius:11px;padding:9px 12px;display:flex;gap:9px;align-items:baseline;font-size:14px;color:#5d3d0c}.tu-turno b{color:#8a540f;font-size:11px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.msg-sis{align-self:center;font-size:11px;color:#7b8ba0;display:flex;align-items:center;gap:8px;width:100%}.msg-sis::before,.msg-sis::after{content:"";flex:1;height:1px;background:#dfe5ed}
+.ev{display:inline-flex;align-items:baseline;gap:4px;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap}.ev small{font-weight:500;opacity:.8}.ev-gana{background:#dff3ea;color:#11684d}.ev-mejor{background:#e8f6f3;color:#147c79}.ev-pareja{background:#eef1f5;color:#45566e}.ev-peor{background:#fff0d6;color:#8a540f}.ev-pierde{background:#fde8e4;color:#a13b38}
+.cambio{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin:4px 0 8px}
+.real{font-size:13px;color:#45566e;background:#f6f8fb;border-left:3px solid #c3cdd9;padding:5px 10px;border-radius:0 7px 7px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px;margin:8px 0}.card{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid #dfe7ef;background:#fbfcfe;border-radius:11px;padding:9px 11px;color:var(--ink);font-size:13px}.card:hover{border-color:#93b7f1;background:#f2f7ff}.card.mejor{border-color:#9fd3c6;background:#f3faf8}.card.on{box-shadow:0 0 0 2px #82b1ff}.card .cab{display:flex;justify-content:space-between;gap:6px;align-items:center}.card small{color:var(--muted);font-size:12px;line-height:1.4}.tagm{font-size:10px;font-weight:750;border-radius:5px;padding:1px 6px;background:#e3f6f0;color:#107768}
+.cmp{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0;border:1px solid #dce3eb;border-radius:10px;overflow:hidden}.cmp th,.cmp td{padding:7px 10px;border-bottom:1px solid #e7ebf1;text-align:left;vertical-align:top}.cmp thead th{background:#f2f5f9;font-size:12px}.cmp tbody th{font-size:12px;color:#5c7087;font-weight:700;width:30%}.cmp tr:last-child td,.cmp tr:last-child th{border-bottom:0}.cmp tr.plan{background:#fffaf0}
+.lin{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.lin button{border:1px solid #d6e0ed;background:#fff;border-radius:7px;padding:3px 8px;font-size:12px;color:#3b4a60}.lin button:hover{background:#f1f6ff;border-color:#a4c5f5}.lin button.on{outline:2px solid #103a8c}.lin-t{font-size:11px;color:#7b8ba0;text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-top:8px}
+.razones{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.razones li{font-size:13px;padding:5px 9px;border-radius:8px;background:#f6f8fb}.razones li.ok{background:#edf9f3;color:#22644f}
+.concl{background:#f3faf8;border:1px solid #d6e9e3;border-radius:9px;padding:7px 10px;font-size:13px}
+.nota{font-size:12px;color:#7b8ba0}
+/* Composer */
+.composer{border-top:1px solid #e9edf3;padding:10px 18px 12px;background:#fdfefe}.composer-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;flex-wrap:wrap}.sugs{display:flex;flex-wrap:wrap;gap:5px}.sugs button{border:1px solid #c9daf6;background:white;border-radius:16px;color:#315d99;padding:5px 10px;font-size:12px}.sugs button:hover{background:#eaf2ff}.espera{font-size:11px;font-weight:750;color:#8a540f;background:var(--amber-soft);border:1px solid #f1d7a8;border-radius:20px;padding:3px 9px}.espera[hidden]{display:none}
+.compose-controls{display:flex;align-items:flex-end;gap:9px}.question{min-width:0;flex:1;resize:none;min-height:50px;max-height:130px;border:1px solid #cfd8e7;border-radius:11px;padding:12px;color:#23354c;font-size:14px;line-height:1.5}.question::placeholder{color:#8492a5}.send{border:1px solid #1556c5;background:var(--blue);color:#fff;border-radius:11px;min-height:50px;padding:10px 20px;font-weight:750;font-size:13px}.send:hover{background:#1552b9}.composer-tip{margin:7px 0 0;font-size:10px;color:#8b96a6;line-height:1.5}
+.right-panel{grid-area:chat}.board-panel{grid-area:tablero}.tree-panel{grid-area:arbol}
+@media(max-width:1270px){.layout{grid-template-columns:minmax(0,1fr) minmax(0,.66fr) minmax(160px,.34fr);gap:10px;padding:10px}}
+@media(max-width:1020px){.layout{grid-template-columns:minmax(300px,1fr) minmax(200px,.6fr);grid-template-areas:"chat chat" "tablero arbol";height:auto}.right-panel{height:85vh}.tree-panel,.board-panel{height:560px}.board-frame{max-width:400px}}
+@media(max-width:660px){.layout{grid-template-columns:1fr;grid-template-areas:"chat" "tablero" "arbol";padding:8px}.board-panel{height:auto}.tree-panel{height:380px}.right-panel{height:88vh}.top-pill{display:none}.brand h1{font-size:15px}.msg{max-width:100%}.msg.yo{max-width:85%}}
+@media(prefers-reduced-motion:reduce){.chat-hilo{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true">♙</span><div><h1>IAjedrez <span style="font-weight:450;color:#cbdcf2">/ Conversa con tu análisis</span></h1><small>Pregunta con tus palabras; la IA te responde y te pide razonar</small></div></div>
+  <div class="topmeta"><span class="top-pill">✦ Prototipo · chat por secciones</span><button class="text-btn" id="reset" type="button" title="Empezar la conversación de nuevo">↺ Reiniciar</button></div>
+</header>
+<main class="layout">
+  <section class="panel right-panel" aria-label="Conversación">
+    <div class="right-head"><div><h2>Conversación con IAjedrez</h2><p>Escribe qué quieres saber. La IA reconoce de qué se trata y te pide que razones tú también.</p></div><span class="ctx-pill" id="ctx"></span></div>
+    <details class="err-mini" id="err-mini" open><summary>Errores de la partida <span id="err-resumen"></span></summary><div class="mini-wrap"><table class="mini-tabla"><thead><tr><th>Jugada</th><th>Tipo</th><th>Cambio</th><th title="Qué pasó · Qué debí jugar · Comparar · Cómo sigue">Revisado</th></tr></thead><tbody id="err-tabla"></tbody></table></div></details>
+    <div class="acuerdo" id="acuerdo" aria-label="Lo que acordamos"></div>
+    <div class="chat-hilo" id="hilo" aria-live="polite"></div>
+    <form class="composer" id="ask-form">
+      <div class="composer-top"><div class="sugs" id="sugs" aria-label="Ejemplos: tocar uno lo escribe en el campo"></div><span class="espera" id="espera" hidden>La IA espera tu respuesta</span></div>
+      <div class="compose-controls"><textarea id="question" class="question" rows="2" maxlength="300" placeholder="Escribe aquí…" aria-label="Tu mensaje"></textarea><button class="send" type="submit">Enviar ↗</button></div>
+      <p class="composer-tip">Prototipo: reconoce frases con reglas (no es un modelo de lenguaje). Los ejemplos de arriba solo escriben el texto; tú lo envías. Enter envía · Shift+Enter, nueva línea.</p>
+    </form>
+  </section>
+  <section class="panel board-panel" aria-label="Tablero de ajedrez">
+    <div class="tab-zona" id="tab-zona">
+      <div class="fila-top"><div class="jugadores" aria-label="Jugadores"><div class="jugador" id="j-abajo"></div><div class="jugador" id="j-arriba"></div></div><div id="modo"></div></div>
+      <div class="ev-barra" id="ev-barra"></div>
+      <div id="tablero" data-modo="partida"><div class="tablero" id="board" role="img"></div><div class="marco-filas" aria-hidden="true"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div><div class="marco-cols" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div></div>
+    </div>
+    <div class="nav"><button type="button" class="nav-b" id="prev" aria-label="Anterior"><span aria-hidden="true">‹</span> Jugada anterior</button><div class="nav-txt"><b id="current-move"></b><small id="move-subtitle"></small></div><button type="button" class="nav-b" id="next" aria-label="Siguiente">Jugada siguiente <span aria-hidden="true">›</span></button></div>
+    <div class="leyenda" id="arrow-legend" aria-hidden="true"></div>
+    <span class="sample-tag">Partida de ejemplo · evaluaciones de Stockfish 19 precalculadas</span>
+  </section>
+  <section class="panel tree-panel" aria-label="Árbol de jugadas">
+    <div class="panel-header"><h2 class="panel-title"><span class="icon-dot" aria-hidden="true">⑂</span> Jugadas</h2><span class="subtle">Lichess · ejemplo</span></div>
+    <div class="tree-scroll"><nav aria-label="Seleccionar jugada" class="tree-list" id="tree"></nav></div>
+    <div class="tree-footer">✖ Tu error · <span class="flag riv">✖</span> error del rival · ⑂ ideas que probaste en el chat</div>
+  </section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/…/g,'...');
+const mv=([san,from,to])=>({san,from,to});
+
+// ---------- Partida de ejemplo (la misma del prototipo) ----------
+const moves=[
+ ['1. e4','e2','e4'],['1... e5','e7','e5'],['2. Cf3','g1','f3'],['2... Cc6','b8','c6'],
+ ['3. Ac4','f1','c4'],['3... Ac5','f8','c5'],['4. c3','c2','c3'],['4... Cf6','g8','f6'],
+ ['5. d3','d2','d3'],['5... d6','d7','d6'],['6. O-O','e1','g1'],['6... O-O','e8','g8'],
+ ['7. Te1','f1','e1'],['7... a6','a7','a6'],['8. Ab3','c4','b3'],['8... Aa7','c5','a7'],
+ ['9. Cbd2','b1','d2'],['9... Ae6','c8','e6'],['10. Cf1','d2','f1'],['10... h6','h7','h6'],
+ ['11. Cg3','f1','g3'],['11... Te8','f8','e8'],['12. h3','h2','h3'],['12... d5','d6','d5'],
+ ['13. exd5','e4','d5'],['13... Cxd5','f6','d5'],['14. Axd5','b3','d5'],['14... Axd5','e6','d5'],
+ ['15. Db3','d1','b3'],['15... Dd7','d8','d7'],['16. Dxb7','b3','b7'],['16... Tab8','a8','b8'],
+ ['17. Dxa6','b7','a6'],['17... Tb6','b8','b6'],['18. Dc4','a6','c4'],['18... Ca5','c6','a5'],
+ ['19. Da4','c4','a4'],['19... Txb2','b6','b2'],['20. Axb2','c1','b2'],['20... Dxa4','d7','a4'],
+ ['21. Tf1','e1','f1'],['21... Dxa2','a4','a2'],['22. Txa2','a1','a2'],['22... Cc6','a5','c6']
+].map(mv);
+// Evaluación de Stockfish 19 después de cada jugada, en centipeones desde las blancas (tú).
+const EV=[34,38,38,34,23,15,14,24,22,17,18,26,23,17,13,24,10,21,14,18,16,13,9,19,21,28,-41,0,-866,-148,-681,-153,-169,110,-729,211,-870,916,-712,-683,-841,571,585,697];
+
+// ---------- Lo que sabe la IA de cada error (escrito a partir de Stockfish 19, profundidad 20) ----------
+const L=a=>a.map(mv);
+const RAZ_GEN=[
+ {re:/segur|salvo|colgad|atac|amenaz|perd|pierde|regal|captur|come|comia|nadie/,clave:true,fb:'Eso es: la jugada mejor no deja tu dama al alcance de una pieza rival.'},
+ {re:/material|vale|valor|punto|cambio/,clave:true,fb:'Exacto: lo que decide es cuánto material queda en juego.'}
+];
+const LECCION_DAMA='Antes de mover la dama, mira qué piezas rivales atacan la casilla de llegada.';
+const LECCION_RE=/atac|amenaz|casilla|colgad|segur|antes de|revis|mir|comprob|verific|proteg|defend/;
+const ERR={
+ 28:{propio:true,base:27,antes:-9,despues:-867,
+  que:'Con <b>15. Db3</b> llevaste la dama a b3. Desde ahí ataca el peón de b7 y el alfil de d5, pero <b>el alfil de d5 también ataca a tu dama</b> (diagonal d5–c4–b3) y nada lo compensa: el rival podía jugar <b>15... Axb3</b> y ganar tu dama (9 puntos) por un alfil (3).',
+  real:'En la partida el rival no lo vio: jugó 15... Dd7.',
+  flechas:[['d1','b3','real'],['d5','b3','rival']],
+  pregunta:'¿Qué buscabas con 15. Db3? Cuéntamelo con tus palabras (o escribe «no sé»).',
+  planes:[
+   {re:/b7|peon|atac|presion|alfil|d5|ganar|f7/,txt:'atacar b7 y el alfil de d5',fb:'Es una idea activa, y es verdad que desde b3 la dama ataca b7 y el alfil de d5. Pero el ataque va en las dos direcciones: <b>si tu dama ve al alfil, el alfil ve a tu dama</b>. Y él vale 3; tu dama, 9.'},
+   {re:/activ|desarroll|sacar|conectar|torres|mover la dama/,txt:'activar la dama',fb:'Sacar la dama para conectar las torres está bien. El problema fue la casilla: b3 estaba atacada por el alfil de d5.'}],
+  alts:{
+   ae3:{san:'15. Ae3',from:'c1',to:'e3',cp:-9,mejor:true,idea:'Desarrolla el alfil de c1 y ofrece cambiar el alfil de a7, que apunta a tu rey.',reply:mv(['15... Axe3','a7','e3']),linea:L([['15. Ae3','c1','e3'],['15... Axe3','a7','e3'],['16. Txe3','e1','e3'],['16... Dd7','d8','d7'],['17. De2','d1','e2'],['17... f6','f7','f6']])},
+   ch2:{san:'15. Ch2',from:'f3',to:'h2',cp:-21,idea:'Reacomoda el caballo para jugar f4 o Cg4 más adelante.',reply:mv(['15... Ac5','a7','c5'])},
+   b3:{san:'15. b3',from:'b2',to:'b3',cp:-27,idea:'Quita la casilla c4 al alfil de d5 y refuerza el flanco de dama.',reply:mv(['15... Df6','d8','f6'])},
+   de2:{san:'15. De2',from:'d1',to:'e2',cp:-77,idea:'Saca la dama a una casilla que el alfil de d5 no ve.',reply:mv(['15... Ac5','a7','c5'])},
+   dc2:{san:'15. Dc2',from:'d1',to:'c2',cp:-252,idea:'La dama queda a salvo, pero 15... Axf3 rompe los peones de tu enroque.',reply:mv(['15... Axf3','d5','f3'])}},
+  mejorKey:'ae3',
+  pista:'Pista: busca una jugada que no deje tu dama donde la vea el alfil de d5, o saca una pieza que todavía está en casa.',
+  criterios:[
+   {n:'¿Tu dama queda a salvo?',v:{jugada:'✗ La ataca el alfil de d5',ae3:'✓ Sigue en d1',ch2:'✓ Sigue en d1',b3:'✓ Sigue en d1',de2:'✓ El alfil no ve e2',dc2:'✓ Por ahora'}},
+   {n:'Qué consigue',v:{jugada:'Ataca b7 y el alfil de d5',ae3:'Desarrolla y ofrece cambiar alfiles',ch2:'Prepara f4',b3:'Controla c4',de2:'Conecta las torres',dc2:'Vigila e4'}},
+   {n:'Respuesta del rival',v:{jugada:'15... Axb3: gana tu dama',ae3:'15... Axe3 16. Txe3: cambio parejo',ch2:'15... Ac5',b3:'15... Df6',de2:'15... Ac5',dc2:'15... Axf3: rompe tus peones'}}],
+  costo:'deja la dama al alcance del alfil de d5',
+  razones:[
+   {re:/segur|salvo|colgad|atac|alfil|d5|perd|pierde|regal|captur|come|comia/,clave:true,fb:'Ese es el punto: lo primero es que tu dama no quede donde la pueden capturar.'},
+   {re:/material|vale|valor|punto|9|3/,clave:true,fb:'Exacto: el alfil vale 3 y la dama 9; ese cambio te deja 6 puntos abajo.'},
+   {re:/desarroll|sacar|pieza|e3|a7|cambi/,fb:'Sí: además desarrolla una pieza y ofrece cambiar el alfil de a7, que apunta a tu rey.'}],
+  pistaRazon:'qué pieza negra ataca la casilla b3',
+  conclusion:'15. Ae3 no arriesga nada y desarrolla una pieza; 15. Db3 deja tu dama al alcance del alfil de d5.',
+  amenaza:{re:/(?<![a-z0-9])[ab]x?b3|alfil.*(b3|dama)|(come|captura|toma|gana)\w* .*dama/,san:'15... Axb3',txt:'el alfil de d5 captura tu dama en b3'},
+  ejPred:'Creo que el alfil se come mi dama',ejPlan:'Quería atacar el peón de b7',ejIntento:'Yo jugaría dama a e2',ejEleccion:'Ae3, porque la dama queda a salvo',
+  linea:L([['15... Axb3','d5','b3'],['16. axb3','a2','b3'],['16... Dxd3','d8','d3'],['17. Ae3','c1','e3'],['17... Axe3','a7','e3'],['18. Txe3','e1','e3']]),
+  leccion:LECCION_DAMA},
+ 30:{propio:true,base:29,antes:-143,despues:-723,
+  que:'Tu dama capturó el peón de b7, pero se metió en una trampa: con <b>16... Teb8</b> la torre la ataca y la dama no tiene una casilla segura. Tras 17. Dxb8+ Txb8 das la dama por una torre.',
+  real:'En la partida el rival jugó 16... Tab8 y tu dama pudo escapar a a6.',
+  flechas:[['b3','b7','real'],['e8','b8','rival']],
+  pregunta:'¿Qué buscabas con 16. Dxb7?',
+  planes:[{re:/peon|material|ganar|comer|b7|gratis/,txt:'ganar un peón',fb:'Ganar un peón es tentador. Pero antes de meter la dama en el campo rival, mira si puede volver: en b7 tenía muy pocas salidas.'}],
+  alts:{
+   dd1:{san:'16. Dd1',from:'b3',to:'d1',cp:-143,mejor:true,idea:'La dama vuelve a casa, a salvo; sigues algo peor, pero en la partida.',linea:L([['16. Dd1','b3','d1'],['16... f5','f7','f5'],['17. Ae3','c1','e3'],['17... b6','b7','b6']])},
+   da4:{san:'16. Da4',from:'b3',to:'a4',cp:-354,idea:'A salvo, pero 16... Axf3 rompe tus peones y la dama negra entra por h3.'}},
+  mejorKey:'dd1',costo:'la dama queda atrapada en b7',
+  pista:'Pista: la dama está atacada por el alfil de d5. ¿Adónde puede ir sin quedar encerrada?',
+  pistaRazon:'cuántas salidas tiene tu dama en b7',
+  amenaza:{re:/(?<![a-z0-9])[tr]e?x?b8|torre.*b8|atrap|encerr/,san:'16... Teb8',txt:'la torre de e8 va a b8 y atrapa tu dama'},
+  ejPred:'La torre va a b8',ejPlan:'Quería ganar un peón',ejIntento:'Dd1',ejEleccion:'Dd1, porque la dama queda a salvo',
+  linea:L([['16... Teb8','e8','b8'],['17. Dxb8+','b7','b8'],['17... Txb8','a8','b8'],['18. Cxe5','f3','e5'],['18... Cxe5','c6','e5'],['19. Txe5','e1','e5']]),
+  leccion:'Antes de capturar con la dama en el campo rival, mira si después tiene casillas para volver.'},
+ 34:{propio:true,base:33,antes:98,despues:-733,
+  que:'Tu dama de a6 estaba atacada por la torre de b6 y tenía que moverse. La llevaste a <b>c4</b>, pero ahí <b>la ataca otra vez el alfil de d5</b>: el rival podía jugar <b>18... Axc4</b> y ganar tu dama. Es el mismo alfil que en 15. Db3.',
+  real:'En la partida el rival tampoco lo vio: jugó 18... Ca5, que también ataca tu dama.',
+  flechas:[['a6','c4','real'],['d5','c4','rival']],
+  pregunta:'¿Por qué elegiste c4 para tu dama?',
+  planes:[
+   {re:/escap|huir|salv|retir|atacad|torre|b6|mover|sacar/,txt:'sacar la dama del ataque de la torre',fb:'Correcto: la torre de b6 atacaba tu dama y había que moverla. El problema no fue moverla, fue <b>adónde</b>: c4 también estaba atacada.'},
+   {re:/f7|rey|atac|presion|d5|alfil|centro|activ/,txt:'atacar desde c4',fb:'Desde c4 la dama ataca el alfil de d5, sí. Pero ese alfil está defendido por la dama negra y a la vez ataca a la tuya: el cambio sería alfil (3) por dama (9).'}],
+  alts:{
+   da4:{san:'18. Da4',from:'a6',to:'a4',cp:98,mejor:true,idea:'La dama sale del ataque a una casilla que nadie ataca y sigue mirando el flanco de dama.',reply:mv(['18... Axf3','d5','f3']),linea:L([['18. Da4','a6','a4'],['18... Axf3','d5','f3'],['19. gxf3','g2','f3'],['19... Te6','e8','e6'],['20. Ae3','c1','e3'],['20... Tb7','b6','b7']])},
+   da3:{san:'18. Da3',from:'a6',to:'a3',cp:-221,idea:'A salvo, pero lejos del juego: el rival gana tiempo con 18... Axf3.',reply:mv(['18... Axf3','d5','f3'])},
+   dxb6:{san:'18. Dxb6',from:'a6',to:'b6',cp:-722,idea:'Captura la torre, pero el alfil de a7 recaptura: das la dama por una torre.',reply:mv(['18... Axb6','a7','b6'])},
+   dxa7:{san:'18. Dxa7',from:'a6',to:'a7',cp:-682,idea:'Captura el alfil, pero el caballo de c6 recaptura: das la dama por un alfil.',reply:mv(['18... Cxa7','c6','a7'])}},
+  mejorKey:'da4',
+  pista:'Pista: la dama tiene que salir de a6. Busca una casilla a la que no llegue ninguna pieza negra (mira el alfil de d5).',
+  criterios:[
+   {n:'¿Tu dama queda a salvo?',v:{jugada:'✗ La ataca el alfil de d5',da4:'✓ Nadie la ataca',da3:'✓ Nadie la ataca',dxb6:'✗ La recaptura el alfil de a7',dxa7:'✗ La recaptura el caballo de c6'}},
+   {n:'Material',v:{jugada:'Pierdes la dama (9) por nada',da4:'Sin cambios',da3:'Sin cambios',dxb6:'Torre (5) por dama (9)',dxa7:'Alfil (3) por dama (9)'}},
+   {n:'Respuesta del rival',v:{jugada:'18... Axc4',da4:'18... Axf3 19. gxf3',da3:'18... Axf3 19. Ae3',dxb6:'18... Axb6',dxa7:'18... Cxa7'}}],
+  costo:'deja la dama al alcance del alfil de d5',
+  razones:[
+   {re:/segur|salvo|nadie|colgad|atac|alfil|d5|perd|pierde|regal|captur|come/,clave:true,fb:'Ese es el punto: en a4 ninguna pieza negra llega a tu dama.'},
+   {re:/material|vale|valor|punto/,clave:true,fb:'Exacto: no regalas material, y en c4 regalabas 9 puntos.'},
+   {re:/lejos|activ|cerca|flanco/,fb:'Sí: además en a4 la dama sigue activa; en a3 quedaría lejos.'}],
+  pistaRazon:'qué piezas negras llegan a c4 y cuáles a a4',
+  conclusion:'18. Da4 pone la dama donde nadie la ataca; 18. Dc4 la deja otra vez frente al alfil de d5.',
+  amenaza:{re:/(?<![a-z0-9])[ab]x?c4|alfil.*(c4|dama)|(come|captura|toma|gana)\w* .*dama/,san:'18... Axc4',txt:'el alfil de d5 captura tu dama en c4'},
+  ejPred:'El alfil captura en c4',ejPlan:'Quería sacar la dama del ataque de la torre',ejIntento:'Creo que Dxb6',ejEleccion:'Da4, porque ahí nadie ataca a la dama',
+  linea:L([['18... Axc4','d5','c4'],['19. dxc4','d3','c4'],['19... Tbb8','b6','b8'],['20. Ch4','f3','h4']]),
+  leccion:LECCION_DAMA},
+ 36:{propio:true,base:35,antes:232,despues:-873,
+  que:'Tu dama de c4 estaba atacada por el caballo de a5 y tenía que moverse. En <b>a4</b> quedó en la misma diagonal que la <b>dama negra de d7</b> (d7–c6–b5–a4): <b>19... Dxa4</b> la ganaba.',
+  real:'En la partida el rival no la tomó: jugó 19... Txb2.',
+  flechas:[['c4','a4','real'],['d7','a4','rival']],
+  pregunta:'¿Por qué elegiste a4?',
+  planes:[{re:/escap|salv|retir|atacad|caballo|a5|huir|mover|sacar/,txt:'sacar la dama del ataque del caballo',fb:'Bien visto que el caballo de a5 la atacaba. Otra vez el problema fue la casilla: en a4 la ve la dama negra de d7.'}],
+  alts:{
+   dg4:{san:'19. Dg4',from:'c4',to:'g4',cp:232,mejor:true,idea:'Ofrece cambiar damas en g4: si 19... Dxg4 20. hxg4, sigues mejor.',linea:L([['19. Dg4','c4','g4'],['19... Dxg4','d7','g4'],['20. hxg4','h3','g4'],['20... Ta6','b6','a6']])},
+   dh4:{san:'19. Dh4',from:'c4',to:'h4',cp:56,idea:'A salvo, pero 19... Axf3 rompe tus peones.'}},
+  mejorKey:'dg4',costo:'deja la dama frente a la dama negra',
+  pista:'Pista: busca una casilla donde, si la dama negra cambia la tuya, puedas recapturar.',
+  pistaRazon:'qué pieza negra ve la casilla a4',
+  amenaza:{re:/(?<![a-z0-9])[dq]x?a4|dama.*(a4|come|captura)/,san:'19... Dxa4',txt:'la dama de d7 captura tu dama en a4'},
+  ejPred:'La dama negra come en a4',ejPlan:'Quería escapar del caballo',ejIntento:'Dh4',ejEleccion:'Dg4, porque si cambian damas recapturo',
+  linea:L([['19... Dxa4','d7','a4'],['20. Ae3','c1','e3'],['20... Axf3','d5','f3'],['21. Axb6','e3','b6'],['21... Axb6','a7','b6'],['22. gxf3','g2','f3']]),
+  leccion:LECCION_DAMA},
+ 38:{propio:true,base:37,antes:888,despues:-780,
+  que:'El rival había capturado tu peón de b2 con la torre. Recapturaste con <b>20. Axb2</b>, pero tu dama de a4 seguía atacada por la dama de d7, y la tuya también atacaba a la suya: <b>20. Dxd7</b> ganaba la dama negra. Después de 20. Axb2 Dxa4 perdiste la tuya.',
+  real:'En la partida el rival jugó 20... Dxa4.',
+  flechas:[['c1','b2','real'],['d7','a4','rival']],
+  pregunta:'¿Qué buscabas con 20. Axb2?',
+  planes:[{re:/recaptur|torre|material|comer|b2|recuper/,txt:'recuperar la torre',fb:'Recapturar parece lo natural, pero antes conviene mirar todo lo que está atacado: tu dama y la del rival se atacaban entre sí.'}],
+  alts:{dxd7:{san:'20. Dxd7',from:'a4',to:'d7',cp:888,mejor:true,idea:'Captura la dama negra: vale mucho más que la torre de b2.',linea:L([['20. Dxd7','a4','d7'],['20... Axf2+','a7','f2'],['21. Rf1','g1','f1'],['21... Ac6','d5','c6'],['22. Dxe8+','d7','e8'],['22... Axe8','c6','e8']])}},
+  mejorKey:'dxd7',costo:'deja tu dama atacada',
+  pista:'Pista: antes de recapturar, mira qué hace tu dama de a4. ¿Qué pieza negra tiene delante?',
+  pistaRazon:'qué piezas están atacadas en el tablero, además de la torre de b2',
+  amenaza:{re:/(?<![a-z0-9])[dq]x?a4|dama.*(a4|come|captura)/,san:'20... Dxa4',txt:'la dama de d7 captura tu dama en a4'},
+  ejPred:'Me come la dama',ejPlan:'Quería recuperar la torre',ejIntento:'Dxd7',ejEleccion:'Dxd7, porque la dama vale más que la torre',
+  linea:L([['20... Dxa4','d7','a4'],['21. Cxe5','f3','e5']]),
+  leccion:'Antes de recapturar, mira todo lo que está atacado: a veces hay algo más valioso.'},
+ 41:{propio:false,base:40,antes:-841,despues:599,
+  que:'El rival capturó tu peón de a2 con su dama. Fue un <b>error grave</b> suyo: la partida pasó de «vas perdiendo» a «vas ganando», porque su dama quedó al alcance de una de tus piezas.',
+  real:'En la partida lo aprovechaste: jugaste 22. Txa2 ✓.',
+  flechas:[['a4','a2','real']],
+  pregunta:'¿Qué pieza tuya puede aprovecharlo? Escribe la jugada o descríbela.',
+  amenaza:{re:/(?<![a-z0-9])[tr]x?a2|torre/,san:'22. Txa2',txt:'tu torre de a1 captura la dama en a2',pista:'Pista: mira la columna a. ¿Qué pieza tuya está en a1?'},
+  alts:{
+   axf3:{san:'21... Axf3',from:'d5',to:'f3',cp:-841,mejor:true,idea:'Captura tu caballo de f3 y rompe tus peones: el rival seguía con mucha ventaja.',linea:L([['21... Axf3','d5','f3'],['22. gxf3','g2','f3'],['22... Dc2','a4','c2']])},
+   dc2:{san:'21... Dc2',from:'a4',to:'c2',cp:-829,idea:'Ataca tu alfil de b2 sin arriesgar la dama.'}},
+  mejorKey:'axf3',
+  razones:[{re:/segur|salvo|atac|torre|a1|captur|come|perd|pierde|regal|colgad/,clave:true,fb:'Eso es: en a2 su dama quedaba al alcance de tu torre de a1.'},{re:/material|vale|valor|caballo|f3/,clave:true,fb:'Exacto: con 21... Axf3 ganaba material sin arriesgar nada.'}],
+  pistaRazon:'qué pieza tuya ve la casilla a2',conclusion:'21... Axf3 gana un caballo sin riesgo; 21... Dxa2 gana un peón y entrega la dama.',
+  criterios:[{n:'¿Su dama queda a salvo?',v:{jugada:'✗ La captura tu torre de a1',axf3:'✓ Sigue en a4',dc2:'✓ Nadie la ataca'}},{n:'Material',v:{jugada:'Gana un peón y pierde la dama',axf3:'Gana un caballo',dc2:'Sin cambios todavía'}}],
+  ejPred:'La torre captura la dama',
+  linea:L([['22. Txa2','a1','a2'],['22... Axa2','d5','a2'],['23. Ta1','f1','a1'],['23... Cb3','a5','b3'],['24. Txa2','a1','a2']]),
+  leccion:'Cuando el rival captura algo «gratis», mira si su pieza quedó al alcance de las tuyas.'}
+};
+const ERRS=Object.keys(ERR).map(Number);
+const SECS=['que','mejor','comparar','sigue'];
+const SEC_TXT={que:'¿Qué pasó?',mejor:'¿Qué debí jugar?',comparar:'Comparar',sigue:'Cómo sigue',razon:'Tu razonamiento',otra:'Ayuda'};
+
+// ---------- Estado ----------
+let S;
+function estadoInicial(){return {idx:28,vista:null,flechas:null,espera:null,msgs:[],reparar:null,acuerdo:{},hecho:{},ramas:{},revelado:{},ultAlt:{},abierto:false};}
+
+// ---------- Evaluación en palabras (siempre desde tus blancas) ----------
+function llano(cp){const a=Math.abs(cp),s=cp>=0;
+ if(a<50)return {txt:'Partida pareja',cls:'pareja'};
+ if(a<150)return s?{txt:'Vas un poco mejor',cls:'mejor'}:{txt:'Vas un poco peor',cls:'peor'};
+ if(a<300)return s?{txt:'Vas bastante mejor',cls:'mejor'}:{txt:'Vas bastante peor',cls:'peor'};
+ return s?{txt:'Vas ganando',cls:'gana'}:{txt:'Vas perdiendo',cls:'pierde'};}
+const num=cp=>(cp>0?'+':cp<0?'−':'')+(Math.abs(cp)/100).toFixed(1).replace('.',',');
+const chip=cp=>{const v=llano(cp);return `<span class="ev ev-${v.cls}" title="Stockfish 19: ${num(cp)} desde tus blancas">${v.txt} <small>${num(cp)}</small></span>`;};
+
+// ---------- Leer jugadas en el texto ----------
+const LET={rey:'r',dama:'d',reina:'d',torre:'t',alfil:'a',caballo:'c',peon:''};
+// «dama a e2», «alfil de c1 a e3», «la torre captura en a2» → de2, ae3, ta2
+const aNot=n=>' '+n.replace(/\b(rey|dama|reina|torre|alfil|caballo|peon)(?: de [a-h][1-8])?(?: (?:va|captura|toma|come|se mueve|mueve|sale))?(?: (?:a|en|hacia|por|la casilla))* ([a-h][1-8])\b/g,(_,p,a)=>' '+LET[p]+a+' ')+' ';
+// Expresión para una jugada en notación española o inglesa, con o sin «x».
+function reSan(san){const s=san.replace(/^\d+\.(\.\.)?\s*/,'').replace(/[+#!?]/g,'');
+ const m=s.match(/^([RDTAC])?([a-h])?(x)?([a-h][1-8])$/);if(!m)return null;
+ const EN={R:'k',D:'q',T:'r',A:'b',C:'n'};
+ const pz=m[1]?`(?:${m[1].toLowerCase()}|${EN[m[1]]})`:(m[2]||'');
+ return new RegExp(`(?<![a-z0-9])${pz}x?${m[4]}(?![a-z0-9])`);}
+const RE_MOVES=moves.map(m=>reSan(m.san));
+function buscarAlt(n,idx){const E=ERR[idx];if(!E)return null;const t=aNot(n);
+ for(const [k,a] of Object.entries(E.alts))if(reSan(a.san).test(t))return k;
+ if(RE_MOVES[idx]&&RE_MOVES[idx].test(t))return 'jugada';
+ return null;}
+// ¿Habla de otra jugada de la partida? «15. Db3», «la jugada 18», «Dc4», «21... Dxa2»
+function buscarJugada(n){
+ const mm=n.match(/(?<![\d.])(\d{1,2})\s*(\.\.\.|\.)\s*([a-z0-9x+#=-]+)?/)||n.match(/\bjugada (\d{1,2})\b/);
+ if(mm){const N=+mm[1];let i=(N-1)*2+(mm[2]==='...'?1:0);
+  if(mm[3]&&moves[i^1]&&RE_MOVES[i^1]&&RE_MOVES[i^1].test(' '+mm[3]+' ')&&!(RE_MOVES[i]&&RE_MOVES[i].test(' '+mm[3]+' ')))i=i^1;
+  if(moves[i])return i;}
+ const t=aNot(n),hits=[];
+ moves.forEach((m,i)=>{if(RE_MOVES[i]&&RE_MOVES[i].test(t))hits.push(i);});
+ if(!hits.length)return null;
+ const errs=hits.filter(i=>ERR[i]);const l=errs.length?errs:hits;
+ return l.reduce((a,b)=>Math.abs(b-S.idx)<Math.abs(a-S.idx)?b:a);}
+const NO_SE=/\bno (lo )?se\b|ni idea|no tengo idea|muestr|\bdime\b|dimela|dila\b|ensena|revela|me rindo|rindo|no se me ocurre|dime cual/;
+
+// ---------- ¿De qué sección habla? ----------
+function seccion(n){
+ if(/que significa|notacion|como se lee|que quiere decir/.test(n))return 'notacion';
+ if(/^\s*(ayuda|help)\b|que (puedo|puedes|se puede) (preguntar|hacer|decir)|como (funciona|te uso|se usa)/.test(n))return 'ayuda';
+ if(/peor error|mas grave|(cuales|que) (fueron|son) (mis|los) errores|mis errores|resumen|donde (me )?equivoque|donde perdi/.test(n))return 'errores';
+ if(/\bregla\b|que aprend|leccion|que me llevo|consejo/.test(n))return 'regla';
+ if(/que (debi|debia|deberia|tendria que|tenia que|hubiera debido|podia|pude|habria podido|debio|deberia haber) (jugar|hacer|mover|haber jugado)|mejor jugada|cual era la mejor|que era mejor|que otra jugada|que jugada era mejor|alternativa|que jugaba|quiero (intentar|probar|buscar)la?|muestramela|dimela|cual era la buena/.test(n))return 'mejor';
+ if(/compar|versus|\bvs\b|diferencia|lado a lado|cual (es|era|seria) mejor|por que (es|era|seria) mejor|y si (hubiera |habria |yo )?(jugado|jugaba|juego|muevo|movia|ponia)|en vez de|en lugar de|si hubiera jugado/.test(n))return 'comparar';
+ if(/como (sigue|seguia|seguiria|continua|continuaba|podria seguir)|continuacion|que (pasa|pasaria|habria pasado|venia|viene|sigue) despues|y despues|y luego|que (sigue|viene)\b|siguientes jugadas|que (responde|responderia|hace|haria|puede hacer|podia hacer|jugaria) el rival|la linea/.test(n))return 'sigue';
+ if(/que paso|por que (fue|es|era)|porque fue|que hice mal|explica|fue (un )?error|fue mala|en que (falle|me equivoque)|que tiene de malo|estuvo mal|fue buena|estuvo bien|que hizo el rival|que significa para mi|por que .*(mal|error)/.test(n))return 'que';
+ return null;}
+
+// ---------- Tablero ----------
+const symbols={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const names={K:'rey blanco',Q:'dama blanca',R:'torre blanca',B:'alfil blanco',N:'caballo blanco',P:'peón blanco',k:'rey negro',q:'dama negra',r:'torre negra',b:'alfil negro',n:'caballo negro',p:'peón negro'};
+const initialFEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+function mapFromFEN(fen){const map={};let rank=8;for(const row of fen.split('/')){let col=0;for(const c of row){if(/\d/.test(c))col+=Number(c);else map['abcdefgh'[col++]+rank]=c;}rank--;}return map;}
+function apply(map,m){const piece=map[m.from];if(!piece)return;delete map[m.from];map[m.to]=piece;if(m.san.includes('O-O')){const white=piece==='K',from=white?'h1':'h8',to=white?'f1':'f8';map[to]=map[from];delete map[from];}}
+function posicion(base,extra){const map=mapFromFEN(initialFEN);for(let i=0;i<=base;i++)apply(map,moves[i]);for(const m of extra)apply(map,m);return map;}
+// Flechas con el mismo color y trazo que en la versión fácil (js/tablero.js).
+const ARROW={real:{c:'#1d4ed8',d:'',label:'Jugada de la partida'},alt:{c:'#15803d',d:'',label:'Otra jugada (la que se estudia)'},rival:{c:'#ea580c',d:'.32 .2',label:'Amenaza o respuesta del rival'},op:{c:'#15803d',d:'.32 .2',label:'Tu oportunidad'},ghost:{c:'#475569',d:'.01 .16',w:.1,label:'Tu jugada (para comparar)'},seq:{c:'#1d4ed8',d:'',label:'Jugada de la línea'}};
+let lastArrows=[];
+function flechaSVG([f,t,k]){const a=ARROW[k],c=s=>['abcdefgh'.indexOf(s[0])+.5,8-Number(s[1])+.5];
+ const [x1,y1]=c(f),[x2,y2]=c(t),dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
+ const sx=x1+ux*.22,sy=y1+uy*.22,ex=x2-ux*.36,ey=y2-uy*.36;
+ return `<g opacity=".88"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${a.c}" stroke-width="${a.w||.15}" stroke-linecap="round" ${a.d?`stroke-dasharray="${a.d}"`:''}/><polygon points="${x2-ux*.08},${y2-uy*.08} ${ex-uy*.24},${ey+ux*.24} ${ex+uy*.24},${ey-ux*.24}" fill="${a.c}"/></g>`;}
+function renderLegend(){const types=[...new Set(lastArrows.map(a=>a[2]))];
+ $('arrow-legend').innerHTML=types.map(t=>{const a=ARROW[t];return `<span class="ley"><svg viewBox="0 0 28 8"><line x1="1" y1="4" x2="21" y2="4" stroke="${a.c}" stroke-width="2.6" stroke-linecap="round" ${a.d?`stroke-dasharray="${a.d.split(' ').map(x=>x*18).join(' ')}"`:''}/><polygon points="27,4 20,0.5 20,7.5" fill="${a.c}"/></svg>${a.label}</span>`;}).join('');}
+// Jugadores (como en la versión fácil): avatar, nombre, a quién le toca, piezas capturadas y ventaja de material.
+const AVATAR='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.5" r="6"/><path d="M5 29c1.5-6.5 6-9.5 11-9.5s9.5 3 11 9.5z"/></svg>';
+const VALOR={p:1,n:3,b:3,r:5,q:9,k:0},INICIAL={q:1,r:2,b:2,n:2,p:8},GLIFO={q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+function capturas(map,color){const otro=color==='w'?'b':'w',hay={q:0,r:0,b:0,n:0,p:0};let mat={w:0,b:0};
+ for(const p of Object.values(map)){const t=p.toLowerCase(),c=p===t?'b':'w';mat[c]+=VALOR[t];if(c===otro&&t in hay)hay[t]++;}
+ return {piezas:Object.keys(INICIAL).flatMap(t=>Array(Math.max(0,INICIAL[t]-hay[t])).fill(GLIFO[t])),ventaja:mat[color]-mat[otro]};}
+function htmlJugador(color,yo,map,turno){const c=capturas(map,color);
+ return `<span class="jav ${yo?'yo':'riv'}">${AVATAR}<span class="jav-pieza ${color}" title="Juega con ${color==='w'?'blancas':'negras'}">♚&#xFE0E;</span></span><span class="jtxt"><span class="jnom"><b>${yo?'Tú':'Rival'}</b>${turno?`<span class="jturno">${yo?'Te toca':'Le toca'}</span>`:''}</span><span class="jdet"><span class="jcap" title="Piezas que capturó">${c.piezas.map(g=>`<span>${g}&#xFE0E;</span>`).join('')}</span>${c.ventaja>0?`<span class="jmas">+${c.ventaja}</span>`:''}</span></span>`;}
+// Evaluación de lo que se ve en el tablero (desde tus blancas). 'oculta' mientras buscas tu jugada.
+function evTablero(){const v=S.vista;if(!v)return EV[S.idx];if(v.tipo==='intento')return 'oculta';if(v.real||v.step===0)return EV[v.base+v.step];return v.ev??null;}
+function htmlBarraEval(){const ev=evTablero(),barra=(ancho,txt,cls)=>`<div class="evb ${cls}" role="img" aria-label="${esc(txt)}"><i style="width:${ancho}%"></i><span class="evb-txt ${ancho>=50?'izq':'der'}">${txt}</span></div>`;
+ if(ev==='oculta')return barra(50,'Piensa tu jugada…','neutra');
+ if(ev===null||ev===undefined)return barra(50,'Sin evaluación para este paso','neutra');
+ const p=Math.max(-1000,Math.min(1000,ev)),ancho=Math.round(50+50*(2/(1+Math.exp(-0.00368208*p))-1));
+ return barra(Math.min(97,Math.max(3,ancho)),esc(llano(ev).txt),'');}
+// Vista: una línea aparte sobre la partida (la partida no cambia). base = índice de la última jugada real aplicada.
+function renderBoard(){
+ const v=S.vista;let map,last,arrows=[];
+ if(v){map=posicion(v.base,v.movs.slice(0,v.step));last=v.step?v.movs[v.step-1]:null;
+  if(last)arrows.push([last.from,last.to,v.tipo==='alt'&&v.step===1?'alt':'seq']);
+  if(v.flechas&&v.step===(v.flechasEn??v.step))arrows.push(...v.flechas);}
+ else{map=posicion(S.idx,[]);last=moves[S.idx];arrows=S.flechas||[[last.from,last.to,'real']];}
+ lastArrows=arrows;
+ let html='';for(let r=8;r>=1;r--)for(const file of 'abcdefgh'){const pos=file+r,p=map[pos],clara=('abcdefgh'.indexOf(file)+r)%2===1;
+  html+=`<div class="casilla ${clara?'clara':'oscura'} ${last&&(pos===last.from||pos===last.to)?'ultima':''}" data-sq="${pos}" title="${pos}${p?' · '+names[p]:''}">${p?`<span class="pieza ${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}" aria-hidden="true"></span>`:''}</div>`;}
+ $('board').innerHTML=html+`<svg class="flechas" viewBox="0 0 8 8" aria-hidden="true">${arrows.map(flechaSVG).join('')}</svg>`;renderLegend();
+ $('board').setAttribute('aria-label',(v?v.titulo+'. ':'')+(last?`Tablero después de ${last.san}.`:'Tablero antes de mover.'));
+ $('tablero').dataset.modo=v?v.tipo:'partida';
+ const turnoW=(v?(v.base+1+v.step):(S.idx+1))%2===0;
+ $('j-abajo').innerHTML=htmlJugador('w',true,map,turnoW);$('j-arriba').innerHTML=htmlJugador('b',false,map,!turnoW);
+ $('j-abajo').classList.toggle('turno',turnoW);$('j-arriba').classList.toggle('turno',!turnoW);
+ $('ev-barra').innerHTML=htmlBarraEval();
+ $('tab-zona').classList.toggle('en-vista',!!v);
+ const IC={intento:'?',alt:'⇄',linea:'↪'};
+ $('modo').innerHTML=v?`<div class="modo modo-${v.tipo}"><span class="modo-ic" aria-hidden="true">${IC[v.tipo]||'↪'}</span><span class="modo-txt"><b>${esc(v.titulo)}</b><small>${v.tipo==='intento'?'Escribe tu jugada en el chat':'Es una prueba: tu partida no cambia'}</small></span><button type="button" class="btn-volver" id="volver">← Volver a mi partida</button></div>`:'';
+ $('current-move').textContent=v?(last?last.san:'Antes de mover'):moves[S.idx].san;
+ $('move-subtitle').textContent=v?(v.movs.length?`Paso ${v.step} de ${v.movs.length}`:'Tu turno'):(ERR[S.idx]?(ERR[S.idx].propio?'Tu error':'Error del rival'):`Jugada ${Math.floor(S.idx/2)+1} · ${S.idx%2?'del rival':'tuya'}`);
+ $('prev').disabled=v?v.step===0:S.idx<=0;$('next').disabled=v?v.step>=v.movs.length:S.idx>=moves.length-1;
+}
+
+// ---------- Árbol ----------
+function renderTree(){let html='';const sel=S.idx;
+ for(let i=0;i<moves.length;i++){
+  if(!S.abierto&&i<20&&Math.abs(i-sel)>2){if(i===0)html+=`<div class="tree-entry"><button class="tree-move muted" type="button" data-abrir="1">⋯ Mostrar jugadas 1–10</button></div>`;continue;}
+  const m=moves[i],E=ERR[i],on=!S.vista&&sel===i;
+  html+=`<div class="tree-entry ${sel===i?'selected':''}"><button type="button" class="tree-move" data-index="${i}" ${on?'aria-current="true"':''}><span>${esc(m.san)}${E?` <span class="flag ${E.propio?'severe':'riv'}" title="${E.propio?'Tu error':'Error del rival'}">✖</span>`:''}</span>${E&&S.hecho[i]?`<span class="dots">${dots(i)}</span>`:''}</button></div>`;
+  const r=S.ramas[i];
+  if(r&&r.length)html+=`<div class="branch-wrap"><div class="branch-label">⑂ Ideas que probaste</div>${r.map(k=>{const a=ERR[i].alts[k];return `<div class="tree-entry"><button type="button" class="tree-move" data-rama="${i}:${k}"><span>${esc(a.san)}</span><span class="nota" title="${llano(a.cp).txt}">${num(a.cp)}</span></button></div>`;}).join('')}</div>`;
+ }
+ if(S.abierto)html+=`<div class="tree-entry"><button class="tree-move muted" type="button" data-abrir="0">− Ocultar la apertura</button></div>`;
+ $('tree').innerHTML=html;}
+const dots=i=>SECS.map(s=>S.hecho[i]&&S.hecho[i][s]?'<b>●</b>':'○').join('');
+
+// ---------- Tabla de errores (pequeña) ----------
+function renderTabla(){
+ $('err-tabla').innerHTML=ERRS.map(i=>{const E=ERR[i];return `<tr class="${S.idx===i?'on':''}" data-index="${i}" tabindex="0" title="Hablar de ${esc(moves[i].san)}"><td><b>${esc(moves[i].san)}</b></td><td><span class="kind ${E.propio?'danger':'riv'}">${E.propio?'Error grave':'Del rival'}</span></td><td>${num(E.antes)} → ${num(E.despues)}</td><td class="dots" title="Qué pasó · Qué debí jugar · Comparar · Cómo sigue">${dots(i)}</td></tr>`;}).join('');
+ const mios=ERRS.filter(i=>ERR[i].propio),rev=mios.filter(i=>S.hecho[i]&&Object.keys(S.hecho[i]).length).length;
+ $('err-resumen').textContent=`${mios.length} tuyos · 1 del rival · revisaste ${rev}`;}
+
+// ---------- Lo acordado (visible arriba del chat) ----------
+function renderAcuerdo(){const a=S.acuerdo[S.idx]||{},reglas=Object.values(S.acuerdo).map(x=>x.regla).filter(Boolean);
+ const items=[];
+ if(a.plan)items.push(['Tu objetivo',a.plan]);
+ if(a.intento)items.push(['Tu intento',a.intento]);
+ if(a.eleccion)items.push(['Elegiste',a.eleccion]);
+ if(a.prediccion)items.push(['Tu predicción',a.prediccion]);
+ if(reglas.length)items.push(['Tus reglas',reglas.map(r=>'«'+r+'»').join(' · ')]);
+ $('acuerdo').innerHTML=items.length?`<b>Lo que acordamos sobre ${esc(moves[S.idx].san)}</b>`+items.map(([k,v])=>`<span class="ac"><i>${esc(k)}:</i> ${esc(v)}</span>`).join(''):'';}
+
+// ---------- Chat ----------
+function msgHtml(m,k){
+ if(m.who==='yo')return `<div class="msg yo" data-idx="${m.idx}"><p>${esc(m.q)}</p></div>`;
+ if(m.who==='sis')return `<div class="msg-sis">${m.html}</div>`;
+ const rep=S.reparar===k?`<div class="reparar"><span>¿Qué querías saber?</span>${SECS.map(s=>`<button type="button" class="mini" data-forzar="${s}" data-k="${k}">${SEC_TXT[s]}</button>`).join('')}<button type="button" class="link" data-reparar="${k}">Cancelar</button></div>`:'';
+ return `<div class="msg ia" data-idx="${m.idx??S.idx}"><div class="ia-cab">${m.sec?`<span class="sec sec-${m.sec}">${SEC_TXT[m.sec]||m.sec}</span>`:''}${m.ent?`<span class="ent">${esc(m.ent)}</span>`:''}${m.q!==undefined?`<button type="button" class="link" data-reparar="${k}">No era eso</button>`:''}</div>${rep}<div class="ia-body">${m.html}</div>${m.turno?`<div class="tu-turno"><b>Tu turno</b><span>${m.turno}</span></div>`:''}</div>`;}
+function renderChat(){const h=$('hilo');h.innerHTML=S.msgs.map(msgHtml).join('');}
+function ia(r,q){S.msgs.push({who:'ia',q,...r,idx:S.idx});}
+function sis(html){S.msgs.push({who:'sis',html});}
+function hecho(sec){(S.hecho[S.idx]=S.hecho[S.idx]||{})[sec]=true;}
+function acuerdo(){return S.acuerdo[S.idx]=S.acuerdo[S.idx]||{};}
+const san=()=>moves[S.idx].san;
+const E_=()=>ERR[S.idx];
+
+// Cambia la jugada de la que se habla. `aviso`: deja una línea en el chat (contexto compartido).
+function irA(i,aviso){i=Math.max(0,Math.min(moves.length-1,i));if(i===S.idx&&!S.vista&&!S.flechas)return;
+ // Con ‹ › solo se mira el tablero: la pregunta pendiente de la IA se conserva.
+ const cambia=i!==S.idx;S.idx=i;S.vista=null;S.flechas=null;if(cambia&&aviso){S.espera=null;sis(`Ahora hablamos de <b>${esc(moves[i].san)}</b>`);}}
+
+function enviar(q,forzada){
+ q=String(q||'').trim();if(!q)return;
+ if(!forzada)S.msgs.push({who:'yo',q,idx:S.idx});
+ const r=responder(q,forzada);
+ ia(r,q);
+ if(r.espera!==undefined)S.espera=r.espera;else if(SECS.includes(r.sec))S.espera=null;
+ S.reparar=null;
+ render();
+ const h=$('hilo');requestAnimationFrame(()=>h.scrollTo({top:h.scrollHeight,behavior:'instant'}));
+}
+
+function responder(q,forzada){
+ const n=norm(q);
+ const sec=forzada||seccion(n);
+ // Si la IA esperaba una respuesta (objetivo, intento, predicción…), lo que escribe es esa respuesta,
+ // salvo que haga una pregunta nueva que se reconoce como otra sección.
+ // Una pregunta («?») o una orden que empieza por la sección («compara…», «explícame…») abre esa sección.
+ const pide=sec&&(q.includes('?')||/^\s*(compara|explica|explicame|ensename|muestrame (como|la linea|que)|como sigue|que paso|que debi|ayuda|resumen|cuales fueron)/.test(n));
+ if(!forzada&&S.espera&&!pide)return atenderEspera(q,n);
+ if(!forzada&&sec!=='notacion'){const ref=buscarAlt(n,S.idx)?null:buscarJugada(n);if(ref!==null&&ref!==S.idx)irA(ref,true);}
+ if(!sec){if(!forzada&&buscarJugada(n)===S.idx)return R.que(n);return noEntendi();}
+ return R[sec](n,q);
+}
+
+// ---------- Vistas que arma el chat ----------
+function vistaAlt(k){const E=E_(),a=E.alts[k],m=moves[S.idx];
+ const fl=[[m.from,m.to,'ghost']];if(a.reply)fl.push([a.reply.from,a.reply.to,'rival']);
+ S.vista={tipo:'alt',titulo:`${a.san} en lugar de ${m.san}`,base:E.base,movs:[mv([a.san,a.from,a.to])],step:1,flechas:fl,flechasEn:1,ev:a.cp};S.flechas=null;}
+function vistaLinea(titulo,base,movs,ev,real){S.vista={tipo:'linea',titulo,base,movs,step:1,ev,real};S.flechas=null;}
+function vistaReal(desde){vistaLinea('Lo que pasó en tu partida',desde,moves.slice(desde+1,desde+7),null,true);}
+function registrarRama(k){if(k==='jugada')return;const l=S.ramas[S.idx]=S.ramas[S.idx]||[];if(!l.includes(k))l.push(k);S.ultAlt[S.idx]=k;}
+const chips=(movs,attr)=>`<div class="lin">${movs.map((m,k)=>`<button type="button" ${attr}="${k+1}">${esc(m.san)}</button>`).join('')}</div>`;
+
+// ---------- Respuestas por sección ----------
+const R={
+ que(n){const E=E_(),i=S.idx;hecho('que');
+  if(!E){const a=i?EV[i-1]:39,d=EV[i];
+   return {sec:'que',ent:`Entendí: quieres saber qué pasó con ${san()}.`,html:`<p><b>${esc(san())}</b> no fue un error.</p><div class="cambio">Antes ${chip(a)} → Después ${chip(d)}</div><p class="nota">Tus errores de esta partida están en la tabla de arriba: ${ERRS.filter(x=>ERR[x].propio).map(x=>esc(moves[x].san)).join(', ')}.</p>`};}
+  S.vista=null;
+  if(!E.propio){S.flechas=E.flechas;
+   return {sec:'que',ent:`Entendí: quieres saber qué pasó con ${san()}, la jugada del rival.`,html:`<p>${E.que}</p><div class="cambio">Antes ${chip(E.antes)} → Después ${chip(E.despues)}</div>`,turno:E.pregunta,espera:{tipo:'aprovechar',idx:i,n:0}};}
+  S.flechas=E.flechas;
+  return {sec:'que',ent:`Entendí: quieres saber qué pasó con ${san()}.`,html:`<p>${E.que}</p><div class="cambio">Antes ${chip(E.antes)} → Después ${chip(E.despues)}</div><p class="real">${E.real}</p>`,turno:E.pregunta,espera:{tipo:'plan',idx:i}};},
+
+ mejor(n){const E=E_(),i=S.idx;
+  if(!E)return {sec:'mejor',ent:`Entendí: quieres saber qué debiste jugar en lugar de ${san()}.`,html:`<p>${esc(san())} no fue un error, así que no hace falta buscar otra. ¿Revisamos uno de tus errores? Por ejemplo: «¿qué pasó con 15. Db3?».</p>`,espera:null};
+  if(!E.propio){hecho('mejor');const b=E.alts[E.mejorKey];vistaAlt(E.mejorKey);
+   return {sec:'mejor',ent:`Entendí: quieres saber qué debió jugar el rival en lugar de ${san()}.`,html:`<p>El rival debió jugar <b>${esc(b.san)}</b> ${chip(b.cp)}: ${b.idea}</p>${cards(E)}`,espera:null};}
+  const quiereVer=NO_SE.test(n)&&!/quiero (intentar|probar|buscar)/.test(n);
+  if(S.revelado[i]||quiereVer)return revelar(quiereVer&&!S.revelado[i]?'<p class="nota">Si prefieres intentarlo primero, escribe «quiero intentarlo».</p>':'');
+  S.vista={tipo:'intento',titulo:`Tu turno: busca algo mejor que ${san()}`,base:E.base,movs:[],step:0};S.flechas=null;
+  return {sec:'mejor',ent:`Entendí: quieres saber qué debiste jugar en lugar de ${san()}.`,html:`<p>Antes de decírtela, <b>inténtalo tú</b>: el tablero muestra la posición antes de ${esc(san())}. Pensar la jugada antes de verla ayuda a recordarla.</p>`,turno:`¿Qué jugarías en lugar de ${esc(san())}? Escríbela (por ejemplo «alfil a e3») o escribe «muéstramela».`,espera:{tipo:'intento',idx:i,n:0}};},
+
+ comparar(n){const E=E_(),i=S.idx;
+  if(!E)return {sec:'comparar',ent:'Entendí: quieres comparar jugadas.',html:`<p>En este prototipo solo tengo alternativas calculadas para tus errores (${ERRS.filter(x=>ERR[x].propio).map(x=>esc(moves[x].san)).join(', ')}). Escribe, por ejemplo, «compara 15. Db3 con Ae3».</p>`};
+  let k=buscarAlt(n,i);if(!k||k==='jugada')k=S.ultAlt[i]||E.mejorKey;
+  const a=E.alts[k];registrarRama(k);vistaAlt(k);hecho('comparar');
+  const ac=acuerdo(),m=moves[i];
+  const filas=(E.criterios||[{n:'Qué consigue',v:Object.fromEntries([['jugada',E.costo?'Sí, pero '+E.costo:'—'],...Object.entries(E.alts).map(([x,y])=>[x,y.idea])])}])
+   .map(c=>`<tr><th>${esc(c.n)}</th><td>${esc(c.v.jugada||'—')}</td><td>${esc(c.v[k]||'—')}</td></tr>`).join('');
+  const plan=E.propio&&ac.plan?`<tr class="plan"><th>Tu objetivo: «${esc(ac.plan)}»</th><td>${E.costo?'Lo intenta, pero '+esc(E.costo):'Lo intenta'}</td><td>${a.mejor||a.cp>E.despues+200?'No es su objetivo, pero no arriesga la dama':'—'}</td></tr>`:'';
+  const otras=Object.entries(E.alts).filter(([x])=>x!==k).map(([,y])=>y.san);
+  return {sec:'comparar',ent:`Entendí: quieres comparar ${m.san} con ${a.san}, desde la misma posición.`,
+   html:`<table class="cmp"><thead><tr><th></th><th>${esc(m.san)} <span class="nota">${E.propio?'(jugaste)':'(jugó)'}</span></th><th>${esc(a.san)}${a.mejor?' <span class="tagm">La mejor</span>':''}</th></tr></thead><tbody>${filas}${plan}<tr><th>Evaluación</th><td>${chip(E.despues)}</td><td>${chip(a.cp)}</td></tr></tbody></table><p class="nota">En el tablero: verde, ${esc(a.san)}; gris, tu ${esc(m.san)}${a.reply?`; rojo, la respuesta del rival (${esc(a.reply.san)})`:''}. ${otras.length?`También puedo comparar con ${otras.map(esc).join(', ')}.`:''}</p>`,
+   turno:E.propio?'¿Cuál elegirías ahora y por qué? Respóndeme con tus palabras.':`¿Por qué crees que ${esc(a.san)} era mejor para el rival?`,espera:{tipo:'eleccion',idx:i,alt:k,n:0}};},
+
+ sigue(n){const E=E_(),i=S.idx;
+  if(!E){hecho('sigue');vistaReal(i);return {sec:'sigue',ent:`Entendí: quieres ver cómo siguió la partida después de ${san()}.`,html:`<p>En tu partida siguió así (avanza con ‹ › bajo el tablero):</p>${chips(S.vista.movs,'data-paso')}`};}
+  const k=buscarAlt(n,i);
+  if(k&&k!=='jugada'){const a=E.alts[k];registrarRama(k);hecho('sigue');
+   if(!a.linea){vistaAlt(k);return {sec:'sigue',ent:`Entendí: quieres ver cómo seguiría después de ${a.san}.`,html:`<p>Para ${esc(a.san)} solo tengo calculada la primera respuesta${a.reply?`: <b>${esc(a.reply.san)}</b>`:''}. ${a.idea}</p>`};}
+   vistaLinea(`Cómo seguiría con ${a.san}`,E.base,a.linea,a.cp);
+   return {sec:'sigue',ent:`Entendí: quieres ver cómo seguiría la partida si jugabas ${a.san}.`,html:`<p>Lo que espera Stockfish después de ${esc(a.san)} ${chip(a.cp)}:</p>${chips(a.linea,'data-paso')}<p class="nota">Avanza con ‹ › bajo el tablero o toca una jugada.</p>`};}
+  const ac=acuerdo();
+  if(ac.prediccion===undefined){S.vista=null;S.flechas=[[moves[i].from,moves[i].to,'real']];
+   return {sec:'sigue',ent:`Entendí: quieres ver cómo sigue después de ${san()}.`,html:`<p>Te lo muestro, pero primero <b>predice</b>: mira el tablero después de ${esc(san())}.</p>`,turno:E.propio?`¿Qué crees que puede jugar el rival ahora? (o «no sé»)`:`¿Qué jugarías tú ahora? (o «no sé»)`,espera:{tipo:'prediccion',idx:i}};}
+  return mostrarLinea('');},
+
+ notacion(n,q){const toks=[...String(q).matchAll(/(?<![\wáéíóú])(?:\d+\s*\.{1,3}\s*)?([RDTACKQBN]?[a-h]?x?[a-h][1-8](?:=[DTAC])?[+#]?|O-O(?:-O)?)(?![\w])/g)].map(x=>x[1]);
+  const l=toks.length?toks:[san().replace(/^\d+\.(\.\.)?\s*/,'')];
+  return {sec:'otra',ent:'Entendí: quieres saber cómo se lee una jugada.',html:`<ul class="razones">${l.slice(0,4).map(t=>`<li>${explicarNotacion(t)}</li>`).join('')}</ul><p class="nota">Letras: R rey, D dama, T torre, A alfil, C caballo; sin letra es un peón. La «x» es captura. «15.» es la jugada 15 de blancas y «15...» la de negras.</p>`,espera:S.espera};},
+
+ ayuda(){return {sec:'otra',ent:'Entendí: quieres saber qué puedes preguntarme.',html:`<p>Háblame de cualquier jugada (la de la tabla o «15. Db3», «la jugada 18»). Reconozco cuatro tipos de pregunta:</p><ul class="razones"><li><b>¿Qué pasó?</b> — «¿Qué pasó con 15. Db3?», «¿Por qué fue un error?»</li><li><b>¿Qué debí jugar?</b> — «¿Qué debí jugar?». Primero te pido que lo intentes tú.</li><li><b>Comparar</b> — «Compara Db3 con Ae3», «¿Y si jugaba dama a e2?»</li><li><b>Cómo sigue</b> — «¿Cómo sigue?». Primero te pido que predigas.</li></ul><p>Cuando te haga una pregunta, respóndeme con tus palabras: comparo tu razonamiento con lo que muestra el análisis. Si entendí mal, toca «No era eso».</p>`,espera:S.espera};},
+
+ errores(n){const mios=ERRS.filter(i=>ERR[i].propio);
+  if(/peor|mas grave|donde perdi/.test(n)){const p=mios.reduce((a,b)=>ERR[b].antes-ERR[b].despues>ERR[a].antes-ERR[a].despues?b:a);irA(p,true);const r=R.que(n);r.ent='Entendí: quieres ver el error que más te costó.';r.html=`<p>Fue <b>${esc(moves[p].san)}</b>.</p>`+r.html;return r;}
+  return {sec:'otra',ent:'Entendí: quieres un resumen de tus errores.',html:`<p>Cometiste ${mios.length} errores graves, y casi todos tienen <b>el mismo patrón</b>: la dama terminó en una casilla que una pieza negra atacaba.</p><ul class="razones">${mios.map(i=>`<li><b>${esc(moves[i].san)}</b> ${chip(ERR[i].antes)} → ${chip(ERR[i].despues)}</li>`).join('')}</ul><p>El rival también falló: no aprovechó casi ninguno, y en 21... Dxa2 te dejó su dama.</p>`,turno:'¿Por cuál empezamos? Te sugiero el primero: escribe «¿qué pasó con 15. Db3?».',espera:null};},
+
+ regla(){const E=E_();
+  if(!E)return {sec:'razon',ent:'Entendí: quieres sacar una regla.',html:'<p>Las reglas salen de los errores. Elige uno de la tabla y cuéntame qué aprendiste.</p>'};
+  return {sec:'razon',ent:`Entendí: quieres sacar una regla de ${san()}.`,html:'<p>Primero dime la tuya: la comparo con lo que muestra el análisis.</p>',turno:'¿Qué regla te llevarías de este error para tu próxima partida?',espera:{tipo:'regla',idx:S.idx}};}
+};
+function noEntendi(){const E=E_();
+ return {sec:'',ent:'',html:`<p>No estoy seguro de qué quieres saber${E?` sobre ${esc(san())}`:''}. Puedo explicarte <b>qué pasó</b>, ayudarte a buscar <b>qué debiste jugar</b>, <b>comparar</b> dos jugadas o mostrarte <b>cómo sigue</b>. Escríbelo con tus palabras, por ejemplo: «¿qué pasó con ${esc(san())}?».</p>`,espera:S.espera};}
+
+function cards(E){const sel=S.vista&&S.vista.tipo==='alt'?S.vista.movs[0].san:null;
+ const l=Object.entries(E.alts).sort((a,b)=>(E.propio?1:-1)*(b[1].cp-a[1].cp));
+ return `<div class="cards">${l.map(([k,a])=>`<button type="button" class="card ${a.mejor?'mejor':''} ${sel===a.san?'on':''}" data-alt="${k}"><span class="cab"><b>${esc(a.san)}</b>${a.mejor?'<span class="tagm">La mejor</span>':''}</span>${chip(a.cp)}<small>${a.idea}</small></button>`).join('')}</div><p class="nota">Toca una opción para verla en el tablero.</p>`;}
+function revelar(extra){const E=E_(),i=S.idx,b=E.alts[E.mejorKey];S.revelado[i]=true;hecho('mejor');registrarRama(E.mejorKey);vistaAlt(E.mejorKey);
+ return {sec:'mejor',ent:`Entendí: quieres saber qué debiste jugar en lugar de ${san()}.`,html:`<p>La mejor era <b>${esc(b.san)}</b> ${chip(b.cp)}: ${b.idea} Con ${esc(san())}, ${llano(E.despues).txt.toLowerCase()} (${num(E.despues)}).</p>${cards(E)}${extra||''}`,turno:`¿Por qué crees que ${esc(b.san)} es mejor que ${esc(san())}? Dímelo con tus palabras.`,espera:{tipo:'eleccion',idx:i,fijo:E.mejorKey,n:0}};}
+function mostrarLinea(previo){const E=E_(),i=S.idx;hecho('sigue');vistaLinea(E.propio?`Lo que podía pasar después de ${san()}`:`Cómo sigue después de ${san()}`,i,E.linea,E.despues);
+ const real=moves.slice(i+1,i+7);
+ return {sec:'sigue',ent:`Entendí: quieres ver cómo sigue después de ${san()}.`,html:`${previo}<p class="lin-t">Lo que esperaba Stockfish</p>${chips(E.linea,'data-paso')}<p class="lin-t">Lo que pasó en tu partida</p><div class="lin">${real.map((m,k)=>`<button type="button" data-real="${k+1}">${esc(m.san)}</button>`).join('')}</div><p class="nota">Avanza con ‹ › bajo el tablero o toca una jugada.</p>`,
+  turno:E.propio&&!acuerdo().regla?'Para cerrar: ¿qué regla te llevarías de este error para tu próxima partida?':'',espera:E.propio&&!acuerdo().regla?{tipo:'regla',idx:i}:null};}
+
+// ---------- La persona responde a lo que preguntó la IA ----------
+function atenderEspera(q,n){const esp=S.espera,E=ERR[esp.idx];
+ if(esp.idx!==S.idx)irA(esp.idx,true);
+ const cita=q.length>70?q.slice(0,67)+'…':q;
+ switch(esp.tipo){
+ case 'plan':{const ac=acuerdo();
+  if(NO_SE.test(n)){ac.plan='no lo sabe';return {sec:'razon',ent:'Entendí: no tenías un plan claro.',html:'<p>Está bien reconocerlo: muchas jugadas se hacen «por si acaso». Para la próxima, antes de soltar la pieza pregúntate: <b>¿quién ataca la casilla a la que voy?</b></p>',turno:`Cuando quieras, pregúntame qué debiste jugar.`,espera:null};}
+  const p=(E.planes||[]).find(x=>x.re.test(n));ac.plan=p?p.txt:cita;
+  return {sec:'razon',ent:p?`Entendí: querías ${p.txt}.`:`Entendí tu objetivo: «${cita}».`,html:`<p>${p?p.fb:`Lo guardo como tu objetivo con ${esc(san())} y lo usaré al comparar. Ten en cuenta lo que muestra el análisis: ${esc(E.amenaza.txt)}.`}</p>`,turno:`Con eso en mente, ¿qué jugarías ahora en lugar de ${esc(san())}? Escríbela, o pregúntame «¿qué debí jugar?».`,espera:{tipo:'intento',idx:esp.idx,n:0}};}
+
+ case 'intento':{
+  if(!S.vista||S.vista.tipo!=='intento')S.vista={tipo:'intento',titulo:`Tu turno: busca algo mejor que ${san()}`,base:E.base,movs:[],step:0};
+  if(NO_SE.test(n))return revelar('');
+  const k=buscarAlt(n,esp.idx);
+  if(k==='jugada')return {sec:'razon',ent:'Entendí: propones la misma jugada.',html:`<p>Esa es la que jugaste 🙂. Busca otra: ${E.pista}</p>`,espera:esp};
+  if(!k){const t=esp.n>=1?E.pista:'';
+   return {sec:'razon',ent:`Entendí: propones «${cita}».`,html:`<p>No tengo esa jugada analizada en este prototipo (o no la reconocí). Prueba con otra, escrita como «alfil a e3» o «Ae3».${t?' '+t:''}</p>`,espera:{...esp,n:esp.n+1}};}
+  const a=E.alts[k],b=E.alts[E.mejorKey];registrarRama(k);vistaAlt(k);acuerdo().intento=a.san+(a.mejor?' ✓':'');
+  if(a.mejor||Math.abs(b.cp-a.cp)<=40){S.revelado[esp.idx]=true;hecho('mejor');
+   return {sec:'razon',ent:`Entendí: propones ${a.san}.`,html:`<p>${a.mejor?'<b>¡Exacto!</b>':'<b>¡Muy bien!</b>'} ${esc(a.san)} ${chip(a.cp)}: ${a.idea} ${a.mejor?'Es la mejor según Stockfish.':`Es casi tan buena como la mejor, ${esc(b.san)}.`}</p>${cards(E)}`,turno:`¿Por qué crees que ${esc(a.san)} es mejor que ${esc(san())}? Dímelo con tus palabras.`,espera:{tipo:'eleccion',idx:esp.idx,fijo:k,n:0}};}
+  const mejora=a.cp>E.despues+150;
+  if(esp.n>=1){const r=revelar('');r.html=`<p>${esc(a.san)} ${chip(a.cp)}: ${a.idea}</p>`+r.html;r.ent=`Entendí: propones ${a.san}.`;return r;}
+  return {sec:'razon',ent:`Entendí: propones ${a.san}.`,html:`<p>${esc(a.san)} ${chip(a.cp)}: ${a.idea} ${mejora?`<b>Es mejor que ${esc(san())}</b>, pero hay algo mejor todavía.`:`No mejora mucho a ${esc(san())}.`}</p>`,turno:`¿Quieres intentar otra? ${E.pista} O escribe «muéstramela».`,espera:{...esp,n:esp.n+1}};}
+
+ case 'eleccion':{const ac=acuerdo();
+  let k=buscarAlt(n,esp.idx)||esp.fijo||esp.alt||null;
+  const a=k&&k!=='jugada'?E.alts[k]:null;
+  const raz=(E.razones||RAZ_GEN).filter(r=>r.re.test(n));
+  let html='';
+  if(k==='jugada')html+=`<p>Te quedas con tu jugada, ${esc(san())}. ${E.costo?`El problema es que ${esc(E.costo)}.`:''}</p>`;
+  else if(a&&!esp.fijo)html+=`<p>Eliges <b>${esc(a.san)}</b> ${chip(a.cp)}. ${a.mejor?'Coincide con la mejor según Stockfish.':(E.propio?a.cp>E.despues+150:a.cp<E.despues-150)?'Es mucho mejor que la que se jugó, aunque no la mejor.':'No es mucho mejor que la que se jugó.'}</p>`;
+  const clave=raz.some(r=>r.clave);
+  if(raz.length)html+=`<ul class="razones">${raz.map(r=>`<li class="${r.clave?'ok':''}">${r.clave?'✓':'•'} ${r.fb}</li>`).join('')}</ul>`;
+  if(!clave&&!esp.reintento){html+=`<p>No encuentro en tu respuesta un motivo que pueda comprobar en el tablero.</p>`;
+   return {sec:'razon',ent:'Entendí: me das tu razonamiento.',html,turno:`Pista: fíjate en ${esc(E.pistaRazon||'qué piezas rivales llegan a esa casilla')}. ¿Lo intentas otra vez?`,espera:{...esp,reintento:true}};}
+  ac.eleccion=(a?a.san:k==='jugada'?san():'')+(clave?` («${cita}»)`:'');
+  html+=`<p class="concl">${clave?'<b>Bien razonado.</b> ':'Te lo explico: '}${E.conclusion||esc(E.alts[E.mejorKey].san)+': '+E.alts[E.mejorKey].idea}</p>`;
+  const cierre=!ac.regla&&E.propio;
+  return {sec:'razon',ent:'Entendí: me das tu razonamiento.',html,turno:cierre?'Para cerrar: ¿qué regla te llevarías de este error para tu próxima partida?':'Si quieres, pregúntame cómo sigue la partida.',espera:cierre?{tipo:'regla',idx:esp.idx}:null};}
+
+ case 'prediccion':{const ac=acuerdo();let previo;
+  if(NO_SE.test(n)){ac.prediccion='no sabía';previo=`<p>Sin problema: ${esc(E.amenaza.txt)} (<b>${esc(E.amenaza.san)}</b>).</p>`;}
+  else if(E.amenaza.re.test(aNot(n))){ac.prediccion='acertó ✓';previo=`<p><b>¡Bien visto!</b> ${esc(E.amenaza.san)}: ${esc(E.amenaza.txt)}.</p>`;}
+  else{ac.prediccion='no acertó';previo=`<p>No era eso. Lo más fuerte era <b>${esc(E.amenaza.san)}</b>: ${esc(E.amenaza.txt)}.</p>`;}
+  return mostrarLinea(previo);}
+
+ case 'aprovechar':{const ac=acuerdo();
+  if(E.amenaza.re.test(aNot(n))){ac.prediccion='acertó ✓';hecho('que');S.vista=null;S.flechas=[...E.flechas,['a1','a2','op']];
+   return {sec:'razon',ent:'Entendí: propones capturar la dama.',html:`<p><b>¡Exacto!</b> ${esc(E.amenaza.san)}: ${esc(E.amenaza.txt)}. ${E.real}</p><div class="cambio">Antes ${chip(E.antes)} → Después ${chip(E.despues)}</div>`,turno:'¿Qué regla te llevarías de aquí para tus partidas?',espera:{tipo:'regla',idx:esp.idx}};}
+  if(esp.n<1&&!NO_SE.test(n))return {sec:'razon',ent:`Entendí: propones «${cita}».`,html:`<p>No es eso. ${E.amenaza.pista}</p>`,espera:{...esp,n:1}};
+  ac.prediccion='no lo vio';S.vista=null;S.flechas=[...E.flechas,['a1','a2','op']];
+  return {sec:'razon',ent:'Entendí.',html:`<p>Era <b>${esc(E.amenaza.san)}</b>: ${esc(E.amenaza.txt)}. ${E.real}</p>`,turno:'¿Qué regla te llevarías de aquí para tus partidas?',espera:{tipo:'regla',idx:esp.idx}};}
+
+ case 'regla':{const ac=acuerdo();const ok=LECCION_RE.test(n);
+  if(!ok&&buscarAlt(n,esp.idx)&&!esp.n)return {sec:'razon',ent:'Entendí: me nombras una jugada.',html:'<p>Eso es una jugada concreta. Una regla sirve para cualquier partida, por ejemplo: «antes de hacer X, reviso Y».</p>',turno:'¿Qué regla te llevarías de este error?',espera:{...esp,n:1}};
+  ac.regla=cita;
+  const otros=ERRS.filter(i=>ERR[i].propio&&ERR[i].leccion===LECCION_DAMA).map(i=>moves[i].san);
+  return {sec:'razon',ent:'Entendí: esta es tu regla.',html:`<p>${ok?'<b>Muy buena regla.</b> La guardo arriba.':'La guardo arriba. Yo la completaría así:'} «${esc(E.leccion)}»</p>${E.leccion===LECCION_DAMA?`<p class="nota">Te sirve para varios errores de esta partida: ${otros.map(esc).join(', ')}.</p>`:''}`,turno:'¿Seguimos con otro error? Escribe, por ejemplo, «¿qué pasó con 18. Dc4?».',espera:null};}
+ }
+ return noEntendi();}
+
+function explicarNotacion(tok){
+ const t=tok.replace(/^0/,'O');const NOTA={R:'el rey',D:'la dama',T:'una torre',A:'un alfil',C:'un caballo',K:'el rey',Q:'la dama',B:'un alfil',N:'un caballo'};
+ if(/^O-O-O/.test(t))return `<b>${esc(tok)}</b>: enroque largo.`;
+ if(/^O-O/.test(t))return `<b>${esc(tok)}</b>: enroque corto.`;
+ const m=t.match(/^([RDTACKQBN])?([a-h])?(x)?([a-h][1-8])(=([DTAC]))?([+#])?/);
+ if(!m)return `<b>${esc(tok)}</b>: no la reconozco como jugada.`;
+ let s=`<b>${esc(tok)}</b>: ${m[1]?NOTA[m[1]]:'un peón'} ${m[3]?'captura en':'va a'} <b>${m[4]}</b>`;
+ if(m[6])s+=` y se convierte en ${NOTA[m[6]]}`;if(m[7]==='+')s+='; «+» es jaque';if(m[7]==='#')s+='; «#» es jaque mate';
+ return s+'.';}
+
+
+// ---------- Jugadas nombradas en el chat (como en IAjedrez_facil.html) ----------
+// Toda jugada escrita en el chat («15... Axb3», «Dxa2», «exd5», «dama a e2») se subraya. Al pasar el ratón, enfocarla con
+// el teclado o tocarla, el tablero marca la casilla de salida y la de llegada con una flecha ámbar.
+// Sin motor de reglas en la página: cada jugada se busca entre las que conoce el prototipo (la partida, las alternativas
+// y las líneas de cada error), primero por número de jugada y después por cercanía a la jugada de la que se habla.
+const CAT=[];
+function catalogar(san,from,to,ctx){const m=san.match(/^(?:(\d+)\s*(\.\.\.|\.)\s*)?(.*)$/),p=m[3].replace(/[+#!?]/g,'').match(/^([RDTAC])?[a-h]?x?([a-h][1-8])/);
+ if(p)CAT.push({pz:p[1]||'',dest:p[2],from,to,num:m[1]?+m[1]:null,lado:m[2]?(m[2]==='.'?'w':'b'):null,ctx});}
+moves.forEach((m,i)=>catalogar(m.san,m.from,m.to,i));
+for(const [i,E] of Object.entries(ERR)){const c=+i,add=x=>catalogar(x.san,x.from,x.to,c);
+ Object.values(E.alts).forEach(a=>{add(a);if(a.reply)add(a.reply);(a.linea||[]).forEach(add);});(E.linea||[]).forEach(add);}
+const PIEZA_LETRA={rey:'R',dama:'D',reina:'D',torre:'T',alfil:'A',caballo:'C',peon:'',peón:''};
+function resolverJugada(t,ctx){let num=null,lado=null,pz,dest;
+ const nat=t.match(/^(rey|dama|reina|torre|alfil|caballo|pe[oó]n)(?: de [a-h][1-8])? a ([a-h][1-8])/i);
+ if(nat){pz=PIEZA_LETRA[nat[1].toLowerCase()];dest=nat[2];}
+ else{const m=t.match(/^(?:(\d+)\s*(\.\.\.|…|\.)\s*)?([RDTAC])?[a-h]?x?([a-h][1-8])/);if(!m)return null;num=m[1]?+m[1]:null;lado=m[2]?(m[2]==='.'?'w':'b'):null;pz=m[3]||'';dest=m[4];}
+ let c=CAT.filter(e=>e.pz===pz&&e.dest===dest);
+ if(num!==null){const f=c.filter(e=>e.num===num&&e.lado===lado);if(f.length)c=f;}
+ if(!c.length)return null;
+ return c.reduce((a,b)=>Math.abs(b.ctx-ctx)<Math.abs(a.ctx-ctx)?b:a);}
+// Peones sin captura («b3») solo con número de jugada («15. b3»): así «el alfil de d5» no se toma por una jugada.
+const RE_JUGADA=/(?<![\wáéíóúñ])(?:\d+\s*(?:\.\.\.|…|\.)\s*(?:[RDTAC][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8])|[RDTAC][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8])(?:=[DTAC])?[+#]?(?![\w])|(?<![\wáéíóúñ])(?:[Rr]ey|[Dd]ama|[Rr]eina|[Tt]orre|[Aa]lfil|[Cc]aballo|[Pp]e[oó]n)(?: de [a-h][1-8])? a [a-h][1-8](?![\w])/g;
+function enlazarJugadas(){
+ for(const raiz of [$('hilo'),$('sugs'),$('acuerdo')]){
+  const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.jref,.lin,textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodos=[];while(w.nextNode())nodos.push(w.currentNode);
+  for(const n of nodos){const t=n.nodeValue;RE_JUGADA.lastIndex=0;if(!RE_JUGADA.test(t))continue;RE_JUGADA.lastIndex=0;
+   const ctxEl=n.parentElement.closest('[data-idx]'),ctx=ctxEl?+ctxEl.dataset.idx:S.idx;
+   const frag=document.createDocumentFragment();let ult=0,m,hubo=false;
+   while((m=RE_JUGADA.exec(t))){const j=resolverJugada(m[0],ctx);if(!j)continue;hubo=true;
+    frag.append(t.slice(ult,m.index));const sp=document.createElement('span');
+    sp.className='jref';sp.dataset.from=j.from;sp.dataset.to=j.to;sp.tabIndex=0;sp.title=`Ver en el tablero: de ${j.from} a ${j.to}`;sp.textContent=m[0];
+    frag.append(sp);ult=m.index+m[0].length;}
+   if(!hubo)continue;frag.append(t.slice(ult));n.replaceWith(frag);}}}
+function marcarJugadaTexto(ref){
+ document.querySelectorAll('#board .ref-de,#board .ref-a').forEach(b=>b.classList.remove('ref-de','ref-a'));
+ document.querySelectorAll('#board .ref-flecha').forEach(g=>g.remove());
+ document.querySelectorAll('.jref.on').forEach(x=>x.classList.remove('on'));
+ if(!ref)return;ref.classList.add('on');const {from,to}=ref.dataset;
+ const bd=document.querySelector(`#board [data-sq="${from}"]`),ba=document.querySelector(`#board [data-sq="${to}"]`);
+ if(bd)bd.classList.add('ref-de');if(ba)ba.classList.add('ref-a');
+ const svg=document.querySelector('#board svg.flechas');if(!svg)return;
+ const c=q=>['abcdefgh'.indexOf(q[0])+.5,8-Number(q[1])+.5],[x1,y1]=c(from),[x2,y2]=c(to);
+ const dx=x2-x1,dy=y2-y1,dd=Math.hypot(dx,dy)||1,ux=dx/dd,uy=dy/dd,sx=x1+ux*.22,sy=y1+uy*.22,ex=x2-ux*.36,ey=y2-uy*.36;
+ svg.insertAdjacentHTML('beforeend',`<g class="ref-flecha" opacity=".95"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#d97706" stroke-width=".17" stroke-linecap="round"/><polygon points="${x2-ux*.08},${y2-uy*.08} ${ex-uy*.26},${ey+ux*.26} ${ex+uy*.26},${ey-ux*.26}" fill="#d97706"/></g>`);}
+document.addEventListener('mouseover',e=>{const r=e.target.closest&&e.target.closest('.jref');if(r||!e.target.closest||!e.target.closest('#board'))marcarJugadaTexto(r||null);});
+document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.jref'))marcarJugadaTexto(e.target.closest('.jref'));});
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('.jref'))marcarJugadaTexto(null);});
+// En pantallas táctiles no hay «pasar el ratón»: tocar la jugada la marca (y tocarla otra vez la quita).
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.jref');if(r&&!r.closest('button'))marcarJugadaTexto(r.classList.contains('on')?null:r);});
+
+// ---------- Ejemplos junto al campo (solo escriben el texto) ----------
+function sugerencias(){const E=E_(),esp=S.espera,s=san();
+ if(esp&&esp.idx===S.idx&&E){
+  if(esp.tipo==='plan')return [E.ejPlan,'No lo sé'];
+  if(esp.tipo==='intento')return [E.ejIntento,'Muéstramela'];
+  if(esp.tipo==='eleccion')return [E.ejEleccion||'Porque la dama queda a salvo','No estoy seguro'];
+  if(esp.tipo==='prediccion')return [E.ejPred,'No sé'];
+  if(esp.tipo==='aprovechar')return ['La torre captura la dama','No sé'];
+  if(esp.tipo==='regla')return ['Antes de mover la dama, miro qué piezas atacan esa casilla'];}
+ if(!E)return [`¿Qué pasó con ${s}?`,'¿Cuáles fueron mis errores?','¿Qué pasó con 15. Db3?'];
+ const h=S.hecho[S.idx]||{},out=[];
+ if(!h.que)out.push(`¿Qué pasó con ${s}?`);
+ if(!h.mejor)out.push(E.propio?'¿Qué debí jugar?':'¿Qué debió jugar el rival?');
+ if(!h.comparar)out.push(`Compara ${s.replace(/^\d+\.(\.\.)?\s*/,'')} con ${E.alts[E.mejorKey].san.replace(/^\d+\.(\.\.)?\s*/,'')}`);
+ if(!h.sigue)out.push('¿Cómo sigue?');
+ if(out.length<2)out.push('¿Cuál fue mi peor error?');
+ return out.slice(0,3);}
+
+// ---------- Render ----------
+function render(){
+ renderBoard();renderTree();renderTabla();renderAcuerdo();renderChat();
+ $('ctx').textContent='Hablando de '+san();
+ $('espera').hidden=!S.espera;
+ $('sugs').innerHTML=sugerencias().filter(Boolean).map(t=>`<button type="button" data-sug="${esc(t)}">${esc(t)}</button>`).join('');
+ enlazarJugadas();
+ $('question').placeholder=S.espera?'Responde con tus palabras…':`Ej.: ¿qué pasó con ${san()}?`;}
+
+// ---------- Eventos ----------
+$('ask-form').addEventListener('submit',e=>{e.preventDefault();const f=$('question'),t=f.value;f.value='';enviar(t);f.focus();});
+$('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ask-form').requestSubmit();}});
+$('sugs').addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;const f=$('question');f.value=b.dataset.sug;f.focus();});
+function elegirJugada(i){irA(i,true);render();}
+$('tree').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.index!==undefined)elegirJugada(+b.dataset.index);
+ else if(b.dataset.rama){const [i,k]=b.dataset.rama.split(':');irA(+i,true);vistaAlt(k);render();}
+ else if(b.dataset.abrir!==undefined){S.abierto=b.dataset.abrir==='1';renderTree();}});
+$('err-tabla').addEventListener('click',e=>{const r=e.target.closest('[data-index]');if(r)elegirJugada(+r.dataset.index);});
+$('err-tabla').addEventListener('keydown',e=>{const r=e.target.closest('[data-index]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();elegirJugada(+r.dataset.index);}});
+$('hilo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.reparar!==undefined){S.reparar=S.reparar===+d.reparar?null:+d.reparar;renderChat();enlazarJugadas();return;}
+ if(d.forzar){const m=S.msgs[+d.k];S.espera=null;enviar(m.q,d.forzar);return;}
+ if(d.alt){vistaAlt(d.alt);registrarRama(d.alt);render();return;}
+ if(d.paso&&S.vista){S.vista.step=Math.min(+d.paso,S.vista.movs.length);renderBoard();return;}
+ if(d.real){vistaReal(S.idx);S.vista.step=+d.real;renderBoard();return;}});
+$('prev').addEventListener('click',()=>{if(S.vista){if(S.vista.step>0){S.vista.step--;renderBoard();}return;}irA(S.idx-1,false);render();});
+$('next').addEventListener('click',()=>{if(S.vista){if(S.vista.step<S.vista.movs.length){S.vista.step++;renderBoard();}return;}irA(S.idx+1,false);render();});
+$('modo').addEventListener('click',e=>{if(e.target.closest('#volver')){S.vista=null;render();}});
+document.addEventListener('keydown',e=>{if(e.target.closest('textarea'))return;if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='ArrowRight')$('next').click();else if(e.key==='Escape'&&S.vista)$('volver').click();});
+$('reset').addEventListener('click',inicio);
+function inicio(){S=estadoInicial();
+ ia({sec:'',ent:'',html:`<p>Hola. Revisé tu partida con Stockfish: cometiste <b>5 errores graves</b> y el rival 1 que te dejó ganar. Están en la tabla de arriba.</p><p>Escríbeme lo que quieras saber con tus palabras. Reconozco si quieres saber <b>qué pasó</b>, <b>qué debiste jugar</b>, <b>comparar</b> jugadas o <b>cómo sigue</b>, y en cada caso te pediré que razones tú también.</p>`,turno:'Empecemos por tu primer error grave, 15. Db3. Por ejemplo: «¿qué pasó con 15. Db3?».'});
+ render();}
+inicio();
+</script>
+</body>
+</html>
