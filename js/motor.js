@@ -37,6 +37,8 @@ class Motor{
   }
   // Evalúa una posición. Devuelve la evaluación en centipeones desde el lado de las blancas.
   evaluar(fen, profundidad){
+    const f0 = Motor.sinJugadas(fen);
+    if(f0) return Promise.resolve(f0);
     return this.encolar(async () => {
       await this.listo;
       let ultima = null;
@@ -50,6 +52,7 @@ class Motor{
   }
   // Las n mejores jugadas de una posición (MultiPV), cada una con su evaluación y continuación.
   evaluarVarias(fen, profundidad, n){
+    if(Motor.sinJugadas(fen)) return Promise.resolve([]);
     return this.encolar(async () => {
       await this.listo;
       const lineas = {};
@@ -63,6 +66,14 @@ class Motor{
       return Object.keys(lineas).map(Number).sort((a, b) => a - b)
         .map(k => Motor.leer(lineas[k], 'bestmove ' + lineas[k].split(' pv ')[1].trim().split(/\s+/)[0], fen));
     });
+  }
+  // Jaque mate o rey ahogado: Stockfish no contesta en una posición sin jugadas y el análisis se quedaba colgado.
+  // Pasa al final de muchas partidas contra la máquina. El resultado es el mismo que daría el motor.
+  static sinJugadas(fen){
+    if(typeof Chess !== 'function') return null;
+    const c = new Chess(fen);
+    if(c.moves().length) return null;
+    return Motor.leer(c.in_check() ? 'info depth 0 score mate 0' : 'info depth 0 score cp 0', 'bestmove', fen);
   }
   static leer(info, fin, fen){
     const mueveBlancas = fen.split(' ')[1] === 'w';

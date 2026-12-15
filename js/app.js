@@ -1024,7 +1024,9 @@ window.IAJ.app = {
     return {clave: [S.sel, S.paso, v ? v.tipo + (v.paso || 0) : '', fenActual().split(' ')[0]].join('|'),
       nombre: que + (j ? ' · ' + j.etiqueta : ' · inicio') + (v && v.paso ? ' · paso ' + v.paso : '')};
   },
-  paso: () => ({jugada: S.sel, paso: S.paso, probando: !!S.vista && S.vista.tipo === 'explorar', movio: !!S.vista && S.vista.jugadas.some(m => m.autor === 'tu')}),
+  paso: () => ({jugada: S.sel, paso: S.paso, tocado: !!S.tocado, probando: !!S.vista && S.vista.tipo === 'explorar', movio: !!S.vista && S.vista.jugadas.some(m => m.autor === 'tu')}),
+  errores: () => misErrores().map(f => f.index),   // índices de las jugadas con errores de la persona
+  ir(i){ seleccionar(i); },
   reiniciar(){
     g = {}; completar();
     Object.assign(S, {sel: -1, paso: 'que', vista: null, pick: null, verRival: false, comp: 'tuya', flechasQue: {amenaza: true, real: true}, tocado: false, msgExp: '', ultimoScroll: null, menu: null});

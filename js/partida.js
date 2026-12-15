@@ -11,6 +11,8 @@ const CLAVE = 'iaj-partida';
 // En una prueba con usuarios (?rastreo, ver rastreo.js) todos revisan la misma partida: la de ejemplo.
 // La partida importada no se borra; vuelve a salir al abrir la app sin ese parámetro.
 const MEDICION = new URLSearchParams(location.search).has('rastreo');
+// Con ?rastreo&propia las pruebas usan la partida importada (la que la persona acaba de jugar), no la de ejemplo.
+const PROPIA = MEDICION && new URLSearchParams(location.search).has('propia');
 
 // Notación en español: R rey, D dama, T torre, A alfil, C caballo.
 const PIEZA = {K:'R', Q:'D', R:'T', B:'A', N:'C'};
@@ -69,7 +71,7 @@ function huella(texto){
 
 function cargar(){
   let guardada = null;
-  if(!MEDICION) try{ guardada = JSON.parse(localStorage.getItem(CLAVE) || 'null'); }catch(e){}
+  if(!MEDICION || PROPIA) try{ guardada = JSON.parse(localStorage.getItem(CLAVE) || 'null'); }catch(e){}
   if(guardada && guardada.pgn){
     try{ return {...guardada, ...leerPGN(guardada.pgn), ejemplo: false}; }
     catch(e){ console.warn('La partida importada no se pudo leer; se usa la de ejemplo.', e); }
@@ -82,7 +84,7 @@ const cab = p.cabeceras;
 const fecha = (cab.UTCDate || cab.Date || '').replace(/\?/g, '').replace(/\.+$/, '');
 window.IAJ = window.IAJ || {};
 window.IAJ.partida = {
-  pgn: p.pgn, jugadas: p.jugadas, color: p.color === 'b' ? 'b' : 'w', ejemplo: p.ejemplo, medicion: MEDICION,
+  pgn: p.pgn, jugadas: p.jugadas, color: p.color === 'b' ? 'b' : 'w', ejemplo: p.ejemplo, medicion: MEDICION, propia: PROPIA,
   fuente: p.fuente || 'PGN', url: p.url || '',
   blancas: cab.White || 'Blancas', negras: cab.Black || 'Negras',
   resultado: cab.Result && cab.Result !== '*' ? cab.Result : '', fecha,

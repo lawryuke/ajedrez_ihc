@@ -72,7 +72,7 @@ En estos modos todos revisan la **partida de ejemplo** y no se guarda la revisi�
 
 ## Procedimiento de una sesión
 
-1. **Consentimiento:** código anónimo del participante (P01, P02…) y casilla de aceptación. El video se procesa en el navegador y no se guarda ni se envía; solo se guardan coordenadas.
+1. **Consentimiento:** código anónimo del participante (P01, P02…) y casilla de aceptación. El video se procesa en el navegador y no se envía; solo se guardan coordenadas. Con una segunda casilla, opcional, la persona puede aceptar que se guarde un clip de 5 segundos de la cámara, sin sonido, al empezar la primera tarea. Queda en el navegador y se descarga desde los resultados. No debe subirse al repositorio, que es público.
 2. **Calibración (modo cámara):** 13 puntos, de uno en uno. El participante hace un clic en cada punto y lo sigue mirando hasta que aparece el siguiente (unos 2 s). El video de la cámara se puede arrastrar y achicar, y se oculta al empezar.
 3. **Validación:** mira 5 puntos nuevos, sin hacer clic, sobre las zonas que importan (tablero, panel y lista). Se calcula el error medio en píxeles. Si es mayor de 220 px se recomienda recalibrar. Después, esos 5 puntos también se usan para aprender.
 4. **Tareas.** Una barra arriba muestra la consigna, el tiempo y el botón «Terminé»:

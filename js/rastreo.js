@@ -48,26 +48,30 @@ const NOMBRE_AOI = Object.fromEntries(AOIS.map(a => [a.id, a.nombre]));
 //   camino: áreas que debería mirar, en orden
 // `sub` son las subtareas del análisis jerárquico. Cada una termina cuando se cumple su condición `hasta`, y la última
 // con «Terminé». Donde solo se lee o se mira no hay una acción que marque el cambio: esas subtareas van juntas.
-const ERROR = 14;   // dama a b3, la jugada 8 de la partida de ejemplo
+// Las tareas sirven para cualquier partida: en la tarea 1 la persona elige uno de sus errores (R.error) y las
+// tareas 2 y 3 empiezan ya en ese error. Una idea «en lugar de» esa jugada también se puede probar desde la
+// posición anterior, llegando con ‹ o con la lista.
+const esMio = i => i >= 0 && IAJ.app.errores().includes(i);
+const enLugar = e => R.error !== null && (e.jugada === R.error || e.jugada === R.error - 1);
 const TAREAS = [
-  {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Averigua por qué tu jugada 8 (dama a b3) fue un error y qué hizo el rival después.',
+  {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Elige un error tuyo. ¿Por qué estuvo mal?',
     esperado: {segundos: 60, camino: ['errores', 'explicacion', 'tablero']},
-    sub: [{n: '1.1', txt: 'Elegir el error', hasta: e => e.jugada === ERROR},
-      {n: '1.2 y 1.3', txt: 'Entender el error y ver qué hizo el rival'}]},
-  {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: 'Compara tu jugada 8 (dama a b3) con otra jugada posible y decide cuál era mejor.',
-    esperado: {segundos: 80, camino: ['errores', 'pasos', 'explicacion', 'tablero']},
-    sub: [{n: '2.1', txt: 'Abrir la comparación', hasta: e => e.jugada === ERROR && e.paso === 'comparar'},
-      {n: '2.2', txt: 'Revisar las jugadas', hasta: e => e.jugada === ERROR && e.paso === 'comparar' && e.tarjeta},
+    sub: [{n: '1.1', txt: 'Elegir el error', hasta: e => esMio(e.jugada) && (e.tocado || e.paso !== 'que' || e.probando)},
+      {n: '1.2 y 1.3', txt: 'Entender por qué estuvo mal'}]},
+  {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: '¿Qué jugada era mejor que la tuya?',
+    esperado: {segundos: 80, camino: ['pasos', 'explicacion', 'tablero']},
+    sub: [{n: '2.1', txt: 'Abrir la mejor jugada o la comparación', hasta: e => e.jugada === R.error && (e.paso === 'comparar' || e.paso === 'mejor')},
+      {n: '2.2', txt: 'Revisar las jugadas', hasta: e => e.jugada === R.error && e.paso === 'comparar' && e.tarjeta},
       {n: '2.3 y 2.4', txt: 'Verlas en el tablero y decidir'}]},
-  {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'En lugar de tu jugada 8 (dama a b3), prueba en el tablero una idea tuya y averigua qué respondería el rival.',
-    esperado: {segundos: 50, camino: ['errores', 'pasos', 'tablero', 'explicacion']},
-    sub: [{n: '3.1', txt: 'Preparar el tablero', hasta: e => e.jugada === ERROR && (e.paso === 'mejor' || e.probando)},
-      {n: '3.2', txt: 'Mover la pieza', hasta: e => e.jugada === ERROR && e.movio},
+  {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'Mueve otra pieza en lugar de tu error. ¿Qué hace el rival?',
+    esperado: {segundos: 50, camino: ['pasos', 'tablero', 'explicacion']},
+    sub: [{n: '3.1', txt: 'Preparar el tablero', hasta: e => e.jugada === R.error && e.paso === 'mejor' || enLugar(e) && e.probando},
+      {n: '3.2', txt: 'Mover la pieza', hasta: e => enLugar(e) && e.movio},
       {n: '3.3', txt: 'Comprobar qué pasa'}]}
 ];
 
 // ---------- Estado ----------
-const R = {fase: 'inicio', participante: '', sesion: null, tarea: -1, grabando: false, inicio: 0, ultima: null, raton: null, timer: null, reloj: null, precision: null, rects: null, rectsT: 0, pantallas: [], vista: -1, vistaT: 0, guardando: null};
+const R = {fase: 'inicio', participante: '', sesion: null, tarea: -1, grabando: false, inicio: 0, ultima: null, raton: null, timer: null, reloj: null, precision: null, rects: null, rectsT: 0, pantallas: [], vista: -1, vistaT: 0, guardando: null, error: null, ultimoMio: null};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sesiones = () => { try{ return JSON.parse(localStorage.getItem(CLAVE) || '[]'); }catch(e){ return []; } };
 function guardarSesion(s){
@@ -169,6 +173,7 @@ function alMirar(x, y){
 // Anota en qué momento termina cada subtarea. Si alguien se salta una, su tiempo queda en la siguiente.
 function marcarSubtarea(){
   const t = R.sesion.tareas[R.tarea], sub = TAREAS[R.tarea].sub, e = {...IAJ.app.paso(), tarjeta: R.tarjeta};
+  if(R.tarea === 0 && esMio(e.jugada)) R.ultimoMio = e.jugada;
   for(let k = sub.length - 2; k >= t.cortes.length; k--) if(sub[k].hasta(e)){
     while(t.cortes.length < k) t.cortes.push(null);
     t.cortes.push(Math.round(performance.now() - R.inicio));
@@ -311,6 +316,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rz-prim:disabled{opacity:.45;cursor:not-allowed}
 .rz-sec{border:1px solid #d3dbe6;background:#fff;border-radius:10px;padding:9px 14px;font-weight:600}
 .rz-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rz-partida{display:flex;flex-direction:column;gap:6px;background:#f5f8fc;border-radius:10px;padding:10px 12px}
 .rz-campo{border:1px solid #d3dbe6;border-radius:9px;padding:9px 11px;font:inherit;width:100%}
 .rz-check{display:flex;gap:8px;align-items:flex-start;font-size:13px}
 .rz-barra{position:fixed;top:8px;left:50%;transform:translateX(-50%);pointer-events:auto;background:#162c4e;color:#fff;border-radius:14px;padding:9px 12px 9px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px #0b1c3540;max-width:min(760px,96vw)}
@@ -403,24 +409,71 @@ addEventListener('resize', () => colocarVideo());
 
 function pintar(html){ UI.innerHTML = html; }
 
+// Clip corto de la cámara al empezar la primera tarea, solo si la persona marcó que acepta. Se queda en este navegador.
+const CLIP_S = 5;
+function grabarClip(){
+  const v = document.getElementById('webgazerVideoFeed'), s = R.sesion;
+  if(!R.clip || !v || !v.srcObject || !window.MediaRecorder) return;
+  try{
+    const tipo = ['video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)), partes = [];
+    const g = new MediaRecorder(new MediaStream(v.srcObject.getVideoTracks()), {mimeType: tipo, videoBitsPerSecond: 1500000});
+    g.ondataavailable = e => { if(e.data.size) partes.push(e.data); };
+    g.onstop = async () => {
+      if(!partes.length) return;
+      await escribir(`clip|${s.id}|`, new Blob(partes, {type: tipo.split(';')[0]}));
+      s.clip = tipo.includes('mp4') ? 'mp4' : 'webm';
+      if(sesiones().some(x => x.id === s.id)) guardarSesion(s);
+    };
+    g.start();
+    setTimeout(() => { if(g.state !== 'inactive') g.stop(); }, CLIP_S * 1000);
+  }catch(e){ console.warn('No se pudo guardar el clip.', e); }
+}
+// Con ?rastreo&propia: la persona juega en Lichess y aquí se pega el link de esa partida.
+const ES_MAQUINA = /lichess ai|stockfish|computer|level \d/i;
+function htmlPartidaPropia(){
+  const P = IAJ.partida, hay = !P.ejemplo;
+  return `<div class="rz-partida">
+    <p class="rz-sub">${hay ? `Partida cargada: <b>${esc(P.blancas)}</b> contra <b>${esc(P.negras)}</b> · juegas con <b>${P.color === 'w' ? 'blancas' : 'negras'}</b>. Si es de otra persona, pega el link nuevo.` : '<b>Primero carga la partida</b> que la persona jugó en Lichess.'}</p>
+    <label class="rz-sub" for="rz-link">Link de la partida en Lichess</label>
+    <div class="rz-fila"><input id="rz-link" class="rz-campo" style="flex:1" placeholder="https://lichess.org/…">
+      <select id="rz-color" class="rz-campo" style="width:auto"><option value="">Color: detectar</option><option value="w">Jugó con blancas</option><option value="b">Jugó con negras</option></select>
+      <button class="rz-sec" data-rz="cargar-partida">Cargar</button></div>
+  </div>`;
+}
+async function cargarPartidaPropia(b){
+  const link = IAJ.importar.idLichess($('rz-link').value);
+  if(!link){ aviso('Pega el link de una partida de Lichess.'); return; }
+  b.disabled = true; aviso('Trayendo la partida de Lichess…');
+  try{
+    const [p] = await IAJ.importar.lichessPartida(link);
+    IAJ.partida.leerPGN(p.pgn);
+    const color = $('rz-color').value || p.color || (ES_MAQUINA.test(p.negras) ? 'w' : ES_MAQUINA.test(p.blancas) ? 'b' : '');
+    if(!color){ aviso('No se pudo saber con qué color jugó: elígelo en la lista.'); b.disabled = false; return; }
+    localStorage.setItem(IAJ.partida.CLAVE, JSON.stringify({pgn: p.pgn, color, fuente: 'Lichess', url: p.url}));
+    location.reload();
+  }catch(err){ aviso((err && err.message) || 'No se pudo traer la partida.'); b.disabled = false; }
+}
 function pantallaInicio(){
   R.fase = 'inicio';
   const n = sesiones().length;
   pintar(`<div class="rz-capa"><div class="rz-tarjeta">
     <h2>Prueba de rastreo ocular</h2>
-    <p>Vamos a registrar <b>dónde miras</b> mientras haces ${TAREAS.length} tareas cortas en IAjedrez, con una partida de ejemplo. No hay respuestas correctas: evaluamos la interfaz, no a ti.</p>
+    <p>Vamos a registrar <b>dónde miras</b> mientras haces ${TAREAS.length} tareas cortas en IAjedrez, ${IAJ.partida.propia ? 'con <b>la partida que acabas de jugar</b>' : 'con una partida de ejemplo'}. No hay respuestas correctas: evaluamos la interfaz, no a ti.</p>
     <p class="rz-sub">${MODO === 'camara'
-      ? 'Se usa tu cámara web con WebGazer.js. <b>El video se procesa en este navegador y no se guarda ni se envía</b>: solo se guardan coordenadas de la mirada. Siéntate a la distancia habitual, con buena luz de frente y sin moverte mucho.'
+      ? 'Se usa tu cámara web con WebGazer.js. <b>El video se procesa en este navegador y no se envía</b>: solo se guardan coordenadas de la mirada, salvo que aceptes el clip de abajo. Siéntate a la distancia habitual, con buena luz de frente y sin moverte mucho.'
       : 'Modo simulación: la posición del ratón hace de mirada. Sirve para probar el procedimiento sin cámara.'}</p>
+    ${IAJ.partida.propia ? htmlPartidaPropia() : ''}
     <label class="rz-sub" for="rz-part">Código del participante (sin nombre real)</label>
     <input id="rz-part" class="rz-campo" placeholder="Ej.: P01" maxlength="20" value="${esc(R.participante || 'P' + String(n + 1).padStart(2, '0'))}">
     <label class="rz-check"><input type="checkbox" id="rz-ok"> Acepto participar. Puedo detener la prueba cuando quiera y mis datos son anónimos.</label>
+    ${MODO === 'camara' ? `<label class="rz-check"><input type="checkbox" id="rz-clip"> Opcional: acepto que se guarde un clip de ${CLIP_S} segundos de mi cara, sin sonido, como prueba de que participé. Solo para el curso.</label>` : ''}
     <p id="rastreo-aviso" hidden></p>
     <div class="rz-fila"><button class="rz-prim" data-rz="empezar" disabled>${MODO === 'camara' ? 'Encender cámara y calibrar' : 'Empezar'}</button>
       ${n ? `<button class="rz-sec" data-rz="resultados">Ver resultados guardados (${n})</button>` : ''}
       <button class="rz-sec" data-rz="salir">Salir sin grabar</button></div>
   </div></div>`);
-  $('rz-ok').addEventListener('change', e => { UI.querySelector('[data-rz="empezar"]').disabled = !e.target.checked; });
+  const puede = () => $('rz-ok').checked && !(IAJ.partida.propia && IAJ.partida.ejemplo);
+  $('rz-ok').addEventListener('change', () => { UI.querySelector('[data-rz="empezar"]').disabled = !puede(); });
 }
 
 // Calibración: 13 puntos, de uno en uno. Con un clic empieza a aprender, mientras la persona sigue mirando el punto.
@@ -572,29 +625,41 @@ function pantallaPrueba(){
 
 function crearSesion(){
   R.sesion = {id: Date.now().toString(36), participante: R.participante, modo: MODO, fecha: new Date().toISOString(),
-    pantalla: {w: innerWidth, h: innerHeight}, precision: R.precision, pagina: location.pathname, tareas: []};
+    pantalla: {w: innerWidth, h: innerHeight}, precision: R.precision, pagina: location.pathname, tareas: [],
+    partida: IAJ.partida.ejemplo ? {propia: false} : {propia: true, url: IAJ.partida.url, color: IAJ.partida.color, pgn: IAJ.partida.pgn}, error: null};
+  R.error = null; R.ultimoMio = null;
 }
-// Cada tarea empieza igual para todos: análisis terminado y la app en su estado inicial.
+// Cada tarea empieza igual para todos: análisis terminado y la app en su estado inicial. La 1 abre el primer error
+// de la persona; la 2 y la 3, el error que eligió en la 1.
+function empezarEnError(){
+  IAJ.app.reiniciar();
+  if(R.tarea > 0 && R.error !== null) IAJ.app.ir(R.error);
+}
 function siguienteTarea(){
   R.tarea++;
   if(R.tarea >= TAREAS.length){ terminar(); return; }
   const T = TAREAS[R.tarea];
   R.fase = 'tarea-lista';
-  IAJ.app.reiniciar();
+  empezarEnError();
   pintar(`<div class="rz-barra"><div><b>${esc(T.titulo)} · ${R.tarea + 1} de ${TAREAS.length}</b>${esc(T.texto)}</div><button class="rz-prim" data-rz="iniciar" disabled>Preparando…</button></div>`);
   const b = UI.querySelector('[data-rz="iniciar"]');
-  const listo = () => { if(!b.isConnected) return; if(IAJ.app.listo()){ b.disabled = false; b.textContent = 'Empezar'; } else setTimeout(listo, 300); };
+  const listo = () => { if(!b.isConnected) return;
+    if(!IAJ.app.listo()){ setTimeout(listo, 300); return; }
+    if(!IAJ.app.errores().length){ b.textContent = 'Esta partida no tiene errores tuyos: juega otra'; return; }
+    if(R.tarea > 0 && R.error !== null) IAJ.app.ir(R.error);
+    b.disabled = false; b.textContent = 'Empezar'; };
   listo();
 }
 function iniciarTarea(){
   const T = TAREAS[R.tarea];
   const t = {id: T.id, titulo: T.titulo, texto: T.texto, esperado: T.esperado, muestras: [], clics: [], cortes: [], seq: null, comentario: ''};
   R.sesion.tareas[R.tarea] = t;
-  IAJ.app.reiniciar();
+  empezarEnError();
   R.pantallas = []; R.vista = -1; R.tarjeta = false;
   R.inicio = performance.now(); t.inicioRel = 0; R.grabando = true;
   R.timer = setInterval(muestrear, 1000 / HZ);
   R.fase = 'tarea';
+  if(R.tarea === 0) grabarClip();
   pintar(`<div class="rz-barra"><div><b>${esc(T.titulo)} · ${R.tarea + 1} de ${TAREAS.length}</b>${esc(T.texto)}</div><span class="rz-rec"><i></i><span id="rz-reloj">0:00</span></span><button class="rz-prim" data-rz="termine">Terminé</button></div>`);
   R.reloj = setInterval(() => { const s = Math.floor((performance.now() - R.inicio) / 1000); const r = $('rz-reloj'); if(r) r.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 500);
 }
@@ -603,6 +668,11 @@ function detenerTarea(){
   const t = R.sesion.tareas[R.tarea], id = R.sesion.id, pantallas = R.pantallas;
   t.fin = Math.round(performance.now() - R.inicio);
   marcarSubtarea();
+  if(R.tarea === 0){
+    const j = IAJ.app.paso().jugada;
+    R.error = esMio(j) ? j : R.ultimoMio !== null ? R.ultimoMio : IAJ.app.errores()[0];
+    R.sesion.error = R.error;
+  }
   t.subtareas = subtareas(t, TAREAS[R.tarea].sub);
   metricas(t);
   // Solo se guardan las pantallas en las que la persona se detuvo a mirar.
@@ -691,7 +761,7 @@ function pantallaResultados(idSesion){
     </section>`).join('')}` : '<p>No hay sesiones guardadas.</p>'}
     ${grupo.length > 1 ? resumenGrupo(grupo) : ''}
     <div class="rz-fila">
-      <button class="rz-prim" data-rz="imagenes">Descargar todos los mapas (PNG)</button><button class="rz-sec" data-rz="csv-tiempos">Exportar tiempos (CSV)</button><button class="rz-sec" data-rz="json">Copia de todo (JSON)</button><button class="rz-sec" data-rz="csv">Exportar métricas (CSV)</button><button class="rz-sec" data-rz="csv-tramos">Exportar tramos (CSV)</button>
+      <button class="rz-prim" data-rz="imagenes">Descargar todos los mapas (PNG)</button>${s && s.clip ? `<button class="rz-sec" data-rz="clip" data-s="${s.id}">Descargar clip de la cámara</button>` : ''}<button class="rz-sec" data-rz="csv-tiempos">Exportar tiempos (CSV)</button><button class="rz-sec" data-rz="json">Copia de todo (JSON)</button><button class="rz-sec" data-rz="csv">Exportar métricas (CSV)</button><button class="rz-sec" data-rz="csv-tramos">Exportar tramos (CSV)</button>
       ${otras.length ? `<select class="rz-campo" style="width:auto" id="rz-otra"><option value="">Ver otra sesión…</option>${otras.map(o => `<option value="${o.id}">${esc(o.participante)} · ${esc(new Date(o.fecha).toLocaleDateString('es'))}</option>`).join('')}</select>` : ''}
       <button class="rz-sec" data-rz="nueva">Nuevo participante</button>${s ? `<button class="rz-sec" data-rz="borrar-una" data-s="${s.id}">Borrar esta sesión</button>` : ''}<button class="rz-sec" data-rz="borrar">Borrar todo</button>
     </div>
@@ -920,8 +990,10 @@ UI.addEventListener('click', async e => {
   const b = e.target.closest('[data-rz]');
   if(!b || b.disabled) return;
   switch(b.dataset.rz){
+    case 'cargar-partida': cargarPartidaPropia(b); break;
     case 'empezar':
       R.participante = ($('rz-part').value || '').trim() || 'P';
+      R.clip = !!($('rz-clip') && $('rz-clip').checked);
       b.disabled = true; aviso(MODO === 'camara' ? 'Pidiendo permiso para la cámara…' : '');
       try{ await cargarBibliotecas(); await iniciarCaptura(); }
       catch(err){ aviso((err && err.message) || 'No se pudo usar la cámara.'); b.disabled = false; return; }
@@ -957,9 +1029,10 @@ UI.addEventListener('click', async e => {
     case 'bajar-mapa': descargar(nombreArchivo(R.mapa), await aPNG(R.lienzo)); break;
     case 'borrar-una': if(confirm('¿Borrar esta sesión? No se puede deshacer.')){
       localStorage.setItem(CLAVE, JSON.stringify(sesiones().filter(x => x.id !== b.dataset.s)));
-      for(const pref of ['html', 'img', 'muestras']) await borrarDe(`${pref}|${b.dataset.s}|`);
+      for(const pref of ['html', 'img', 'muestras', 'clip']) await borrarDe(`${pref}|${b.dataset.s}|`);
       if(sesiones().length) pantallaResultados(); else pantallaInicio();
     } break;
+    case 'clip': { const x = sesiones().find(x => x.id === b.dataset.s), c = await leer(`clip|${b.dataset.s}|`); if(x && c) descargar(`${x.participante}-clip.${x.clip}`, c); else aviso('No se encontró el clip.'); } break;
     case 'csv': descargar('iajedrez-rastreo-metricas.csv', csv(), 'text/csv'); break;
     case 'csv-tramos': descargar('iajedrez-rastreo-tramos.csv', csvTramos(), 'text/csv'); break;
     case 'borrar': if(confirm('¿Borrar todas las sesiones de rastreo guardadas en este navegador?')){ localStorage.removeItem(CLAVE); await borrarDe(''); pantallaInicio(); } break;
