@@ -1,5 +1,7 @@
 # Análisis de los mapas de calor — versión anterior (pruebas del 14-dic, 5 usuarios)
 
+> **Para verlo todo junto:** descarga esta carpeta y abre `index.html` (doble clic). Ahí eliges usuario, tarea y mapa de calor o recorrido, con tiempos, evolución cada 5 s, análisis y clips.
+
 **Interfaz que se expone hoy (martes): la versión anterior, `IAjedrez_motor.html`.** Las mejoras propuestas al final salen de estas pruebas; ya están hechas en la versión fácil, que se muestra el jueves (punto 8).
 
 Partida de ejemplo de 9 jugadas. Las tareas trabajan sobre el error **dama a b3 (jugada 8)**.
