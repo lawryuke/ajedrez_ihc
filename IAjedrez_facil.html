@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAjedrez — Revisa tu partida (versión fácil)</title>
+<!-- Al cambiar un archivo de css/ o js/, cambia también el número de ?v=: así el navegador no mezcla versiones. -->
+<link rel="stylesheet" href="css/iajedrez.css?v=1215120000">
+<!-- Versión fácil: misma app, con un camino guiado y menos cosas a la vez. Ver js/app-facil.js. -->
+<link rel="stylesheet" href="css/iajedrez-facil.css?v=1215120000">
+</head>
+<body>
+<header class="top">
+  <div class="marca"><span class="logo" aria-hidden="true">♞</span><div><b>IAjedrez</b><small>Revisa tu partida y aprende de tus errores</small></div></div>
+  <div class="partida-info" id="partida-info"></div>
+  <div class="top-acc">
+    <span class="pill" id="estado-motor" role="status" aria-live="polite"></span>
+    <button type="button" class="btn-top btn-ayuda" data-acc="guia" aria-label="Cómo se usa">?</button>
+    <button type="button" class="btn-top" data-importar>⇪ Importar partida</button>
+  </div>
+</header>
+
+<main class="app">
+  <aside class="col col-izq" aria-label="Tu partida">
+    <details class="card graf-card">
+      <summary><h2>Ver cómo fue la partida</h2></summary>
+      <div id="graf-wrap" title="Toca el gráfico para ir a esa jugada"><div id="grafica"></div></div>
+    </details>
+    <section class="card lista-card">
+      <div class="card-cab"><h2>Jugadas</h2><label class="sw"><input type="checkbox" id="ver-rival"> Errores del rival</label></div>
+      <div class="lista-cab" id="lista-cab"></div>
+      <nav class="lista" id="lista" aria-label="Jugadas de la partida"></nav>
+    </section>
+  </aside>
+
+  <section class="col col-centro" aria-label="Tablero">
+    <div class="tab-zona">
+      <div class="fila-top">
+        <div class="jugadores" aria-label="Jugadores">
+          <div class="jugador" id="j-abajo"></div>
+          <div class="jugador" id="j-arriba"></div>
+        </div>
+        <div id="modo"></div>
+      </div>
+      <div class="ev-barra" id="ev-barra"></div>
+      <div id="tablero"></div>
+      <div class="leyenda" id="leyenda"></div>
+    </div>
+    <div class="nav" id="nav"></div>
+  </section>
+
+  <section class="col col-der" aria-label="Revisión de errores">
+    <div class="card der-card">
+      <div class="errores" id="errores"></div>
+      <div class="revision" id="revision"></div>
+      <form class="chat" id="chat">
+        <div class="chat-sug" id="chat-sug" aria-label="Preguntas sugeridas"></div>
+        <div class="chat-fila"><textarea id="pregunta" rows="1" maxlength="300" aria-label="Pregúntale a IAjedrez" title="Responde con el análisis de la partida y las reglas del ajedrez, no con un modelo de lenguaje"></textarea><button type="submit" class="btn-prim">Enviar</button></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<dialog id="guia" class="imp guia" aria-labelledby="guia-titulo">
+  <h2 id="guia-titulo">Bienvenido a IAjedrez</h2>
+  <p class="imp-sub">Te ayudo a entender los errores de tu partida, uno por uno.</p>
+  <ol class="guia-pasos">
+    <li><span class="guia-n">1</span><div><b>Elige un error</b><small>Arriba a la derecha están tus errores. Ya te abro el primero.</small></div></li>
+    <li><span class="guia-n">2</span><div><b>Lee qué pasó y mira el tablero</b><small>Las flechas muestran tu jugada y lo que podía hacer el rival.</small></div></li>
+    <li><span class="guia-n">3</span><div><b>Toca «Siguiente»</b><small>El botón azul te lleva paso a paso: intentar una jugada mejor, verla y compararla.</small></div></li>
+  </ol>
+  <p class="nota">Si te pierdes, «← Volver a mi partida» siempre te devuelve. Puedes volver a ver esta guía con el botón <b>?</b> de arriba.</p>
+  <form method="dialog" class="imp-pie"><button class="imp-principal">Empezar</button></form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="js/partida.js?v=1215120000"></script>
+<script src="js/motor.js?v=1215120000"></script>
+<script src="js/explicar.js?v=1215120000"></script>
+<script src="js/comparar.js?v=1215120000"></script>
+<script src="js/tablero.js?v=1215120000"></script>
+<script src="js/app-facil.js?v=1215120000"></script>
+<script src="js/importar.js?v=1215120000"></script>
+<script src="js/analisis.js?v=1215120000"></script>
+<script src="js/mirada.js?v=1215120000"></script>
+<script src="js/rastreo.js?v=1215120000"></script>
+
+</body>
+</html>

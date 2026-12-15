@@ -1,0 +1,4 @@
+Piezas «Staunty», de sadsnake1, tomadas del repositorio de Lichess (github.com/lichess-org/lila, public/piece/staunty).
+Licencia: Creative Commons Atribución-NoComercial-CompartirIgual 4.0 (CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+Se usan sin cambios en IAjedrez_facil.html, un proyecto universitario sin fines comerciales.

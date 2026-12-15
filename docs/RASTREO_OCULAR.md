@@ -60,6 +60,8 @@ Se definen **áreas de interés (AOI)** en la pantalla y se mide sobre cada una:
 
 El módulo está en `js/rastreo.js` y se carga desde `IAjedrez_motor.html`. **Solo se activa con un parámetro en la URL**; sin él, la interfaz no cambia.
 
+También se carga desde `IAjedrez_facil.html` (versión fácil), con los mismos parámetros. Sus sesiones se guardan aparte (`iaj-rastreo-sesiones-v2-facil`), y suma dos áreas propias: «Jugadores y reloj» y «Barra de evaluación». El botón «Siguiente» cuenta como «Pestañas / pasos».
+
 | URL | Modo |
 |---|---|
 | `http://localhost:8780/IAjedrez_motor.html?rastreo` | Cámara web con [WebGazer.js](https://webgazer.cs.brown.edu/) 3.4.0 (se descarga del CDN al empezar). |
