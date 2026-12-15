@@ -1,0 +1,624 @@
+% Evaluación de la interfaz de IAjedrez (versión fácil). Compilar con:  python3 datos.py && latexmk -xelatex evaluacion_interfaz.tex
+\documentclass[10pt,a4paper,landscape]{article}
+\usepackage[margin=1.4cm,top=1.1cm,bottom=1.2cm]{geometry}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{fontspec}\setmainfont{Inter}\setsansfont{Inter}\newfontfamily\simbolos{DejaVu Sans}
+\usepackage[table]{xcolor}\usepackage{booktabs,longtable,array,graphicx,tikz,pgfplots,multicol,enumitem}
+\usetikzlibrary{calc}\pgfplotsset{compat=1.18}\graphicspath{{capturas/}}
+\definecolor{azul}{HTML}{1F4E79}\definecolor{fondo}{HTML}{E9EFF6}\definecolor{gris}{HTML}{5F6B73}\definecolor{linea}{HTML}{C9D2DC}
+\definecolor{morado}{HTML}{7A1FA2}\definecolor{verde}{HTML}{157A3C}\definecolor{ambar}{HTML}{A85A06}\definecolor{rojo}{HTML}{B42318}
+\definecolor{cc}{HTML}{1D5FD6}\definecolor{cm}{HTML}{157A3C}\definecolor{cp}{HTML}{A85A06}
+\definecolor{gTab}{HTML}{1D5FD6}\definecolor{gExp}{HTML}{2E9D5B}\definecolor{gPas}{HTML}{7A1FA2}\definecolor{gErr}{HTML}{D64545}\definecolor{gJug}{HTML}{E0A03A}\definecolor{gOtr}{HTML}{C3CBD4}
+\setlength{\parindent}{0pt}\setlength{\parskip}{3pt}\pagestyle{plain}\hyphenpenalty=10000\exhyphenpenalty=10000
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=14pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\ok}{{\simbolos ✓}}
+\newcommand{\cab}{{\Large\textbf{Evaluación de la interfaz}} \hfill {\small Interacción Humano-Computador}\\[2pt]
+{\large IAjedrez · versión fácil (\texttt{IAjedrez\_facil.html})} \hfill {\small Prof. Ana María Cuadros Valdivia}\\[4pt]
+\textbf{Ccalluchi Lopez, Luis Alberto} \quad·\quad \textbf{Miramira Bellido, Rimsky Augusto} \hfill {\small diciembre de 2026}\par}
+\newcommand{\seccion}[2]{\newpage{\LARGE\textbf{\textcolor{azul}{#1}}}\hfill{\small\textcolor{gris}{#2}}\par\vspace{2pt}{\color{linea}\hrule height 0.8pt}\vspace{6pt}}
+\newcommand{\tit}[1]{\par\vspace{4pt}{\large\textbf{\textcolor{azul}{#1}}}\par\vspace{2pt}}
+% Marcas sobre una captura de 1536 x 782 píxeles
+\tikzset{marca/.style={fill=morado,text=white,font=\bfseries\scriptsize,rounded corners=2.5pt,inner sep=2pt,draw=white,line width=0.8pt},
+ num/.style={fill=#1,text=white,font=\bfseries\scriptsize,rounded corners=2pt,inner sep=2pt,draw=white,line width=0.7pt},
+ tarea/.style={draw=azul,fill=azul,text=white,rounded corners=3pt,font=\bfseries,inner sep=5pt,align=center},
+ sub/.style={draw=azul,fill=fondo,rounded corners=3pt,font=\small\bfseries,inner sep=4pt,align=center,text width=6cm,minimum height=0.75cm}}
+\newcommand{\M}[3]{\node[marca] at (#1/1536,1-#2/782) {#3};}
+\newcommand{\N}[4]{\node[num=#1] at (#2/1536,1-#3/782) {#4};}
+\newcommand{\Mk}[1]{\tikz[baseline=(m.base)]\node[marca] (m) {#1};}
+\newcommand{\eti}[2]{\tikz[baseline=(m.base)]\node[num=#1] (m) {#2};}
+\newcommand{\caja}[6]{\draw[morado,line width=1.3pt,rounded corners=2pt] (#1/1536,1-#2/782) rectangle ({(#1+#3)/1536},{1-(#2+#4)/782});
+ \node[fill=morado,text=white,font=\bfseries\small,inner sep=2.5pt,anchor=#6] at ({(#1+#3)/1536},1-#2/782) {#5};}
+\newenvironment{captura}[2]{\begin{tikzpicture}\node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=#1]{#2}};
+ \begin{scope}[x={(img.south east)},y={(img.north west)}]}{\end{scope}\end{tikzpicture}}
+% Estados de las guías
+\newcommand{\si}{\textcolor{verde}{Cumple}}\newcommand{\mej}{\textcolor{morado}{\textbf{Mejorada}}}
+\newcommand{\parc}{\textcolor{ambar}{\textbf{En parte}}}\newcommand{\no}{\textcolor{gris}{No aplica}}
+\newcommand{\capitulo}[1]{\rowcolor{fondo}\multicolumn{4}{@{}l}{\rule{0pt}{2.6ex}\textbf{\textcolor{azul}{#1}}}\\*}
+\newcommand{\G}[1]{\textbf{#1}}
+\makeatletter\def\tabin#1{\@@input #1 }\makeatother
+\input{datos/n.tex}
+\begin{document}
+\cab
+
+\vspace{10pt}
+\begin{minipage}[t]{0.47\linewidth}
+\tit{Qué se evaluó}
+IAjedrez ayuda a un jugador a entender los errores de su partida. Se evaluó la \textbf{versión fácil}, rediseñada para usuarios con poca experiencia:
+\begin{itemize}
+\item el primer error ya viene abierto;
+\item un botón \textbf{«Siguiente · Paso X de 4»} guía cada error;
+\item las jugadas se escriben en palabras («dama a b3») y se marcan en el tablero al pasar el ratón;
+\item hay como máximo dos flechas y una cabecera de jugadores con barra de evaluación.
+\end{itemize}
+La versión anterior (\texttt{IAjedrez\_motor.html}) se usa como punto de comparación: de sus resultados salen los cambios de esta versión.
+
+\tit{Cómo se evaluó}
+\begin{itemize}
+\item Las 40 guías de \textit{Designing with the Mind in Mind} (Johnson, cap.~1--8), revisadas una por una.
+\item Las tareas del análisis de usuarios, convertidas en acciones dentro de la interfaz.
+\item Rastreo ocular con cámara web (WebGazer.js): tiempo por tarea y subtarea, recorrido visual, mapa de calor y evolución en tramos de 5\,s.
+\item Medidas sobre la pantalla: área de cada elemento, ley de Fitts y palabras visibles.
+\end{itemize}
+Todas las medidas usan la partida de ejemplo (9 jugadas) en una pantalla de 1536\,$\times$\,782 píxeles.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\tit{Qué pide la guía y dónde está}
+{\small\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}L{5.6cm}L{1.1cm}L{5.9cm}@{}}\toprule
+\textbf{Punto} & \textbf{Sección} & \textbf{Estado}\\\midrule
+Guías de diseño & 1 & Revisadas las 40\\
+Análisis jerárquico de tareas & 2 & Tres tareas, con sus acciones\\
+Tiempo de cada tarea & 3 & Medido por tarea y subtarea\\
+Recorrido visual y mapas de calor & 4 & Por tarea\\
+Evolución temporal de las acciones & 4 & Tramos de 5\,s por tarea\\
+Evaluar con 5 usuarios como mínimo & 5 & \textcolor{rojo}{\textbf{\nfacil{} de 5}} en la versión fácil\\
+Elementos y su disposición & 6 & Áreas y ley de Fitts\\
+Simplicidad & 7 & Comparada con la versión anterior\\
+Resultados: facilidad de aprendizaje, mapa de calor por tarea y cuadro de mejora & 8 & Con los datos disponibles\\\bottomrule
+\end{tabular}}
+
+\vspace{8pt}
+\fcolorbox{rojo}{white}{\begin{minipage}{0.94\linewidth}\vspace{4pt}\small
+\textbf{\textcolor{rojo}{Pendiente:}} faltan participantes en la versión fácil. Los resultados de las secciones 3, 4 y 8 son de \nfacil{} participante y no permiten generalizar.
+Para completarlos: hacer las sesiones con \texttt{IAjedrez\_facil.html?rastreo}, exportar los CSV a \texttt{docs/mapa\_calor/<carpeta>/}, sumar la sesión en \texttt{datos.py} y volver a compilar.\vspace{4pt}
+\end{minipage}}
+\end{minipage}
+
+%==================================================================================================
+\seccion{1. Guías de diseño}{Johnson, J. (2010). \textit{Designing with the Mind in Mind}, cap. 1--8}
+\begin{minipage}[t]{0.30\linewidth}
+Se revisó la versión fácil con las mismas 40 guías que la versión anterior.
+
+\vspace{4pt}
+\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}lrL{3.2cm}@{}}\toprule
+\si & 25 & se cumplen\\
+\mej & 9 & se cumplían y esta versión las refuerza\\
+\parc & 4 & quedan cosas por corregir\\
+\no & 2 & no hay ese tipo de elemento\\\bottomrule
+\end{tabular}
+
+\vspace{8pt}
+{\small\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}p{0.75cm}L{4.4cm}@{}}
+\Mk{1.3} & Antes «Partida pareja» y después «Vas perdiendo».\\
+\Mk{4.4} & Punto lleno: error. \ok: revisado.\\
+\Mk{5.2} & «?» rojo en la casilla del error.\\
+\Mk{6.2} & Jugadas en palabras, marcadas en ámbar.\\
+\Mk{6.6} & El gráfico se abre solo si se pide.\\
+\Mk{7.1} & Como máximo dos flechas.\\
+\Mk{7.2} & «Paso 1 de 4»: no hay que recordar dónde iba.\\
+\Mk{8.2} & «Revisaste 0 de 3» y barra de avance.\\
+\Mk{8.3} & El botón dice a dónde lleva.\\
+\Mk{8.4} & «?» abre la guía de bienvenida.\\
+\end{tabular}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\vspace{0pt}
+\begin{captura}{\linewidth}{1_que_paso}
+\M{1265}{222}{1.3}\M{1150}{139}{4.4}\M{608}{506}{5.2}\M{1200}{300}{6.2}\M{260}{93}{6.6}\M{655}{445}{7.1}\M{1383}{611}{7.2}\M{1440}{93}{8.2}\M{1300}{660}{8.3}\M{1342}{52}{8.4}
+\end{captura}
+{\small\textcolor{gris}{Versión fácil, error 8 (dama a b3), pestaña «¿Qué pasó?».}}
+\end{minipage}
+
+\newpage
+{\large\textbf{Revisión guía por guía}}
+{\footnotesize\renewcommand{\arraystretch}{0.98}
+\begin{longtable}{@{}p{0.65cm}p{7.4cm}p{1.5cm}p{15.2cm}@{}}
+\toprule \textbf{N.º} & \textbf{Guía} & \textbf{Estado} & \textbf{En la versión fácil}\\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\capitulo{1. Nuestra percepción está sesgada}
+1.1 & \G{Evitar la ambigüedad}: que todos interpreten la pantalla igual. & \parc & Se quitó la leyenda de flechas: su significado solo se explica en la guía de bienvenida. Las jugadas del texto sí se marcan en el tablero.\\
+1.2 & \G{Ser consistente}: misma función, mismo lugar, color y fuente. & \parc & El rival siempre es naranja, pero el ámbar de las jugadas citadas se parece a ese naranja. El botón «Siguiente» cambia de altura entre pasos.\\
+1.3 & \G{Entender los objetivos}: la información necesaria, visible en cada paso. & \si & La jugada y «Partida pareja $\rightarrow$ Vas perdiendo» se ven en todas las pestañas; la barra de evaluación, siempre.\\
+\capitulo{2. Nuestra visión está hecha para ver estructura (Gestalt)}
+2.1 & \G{Proximidad}: agrupar con espacio. & \si & Errores, explicación y «Siguiente» en una sola columna; jugadores y barra de evaluación, pegados al tablero.\\
+2.2 & \G{Semejanza}: igual apariencia para igual función. & \si & Los errores son fichas iguales; toda jugada citada va en negrita con subrayado ámbar.\\
+2.3 & \G{Continuidad}: un elemento continuo se ve como una sola forma. & \si & La barra de evaluación y la línea del gráfico «Cómo fue la partida».\\
+2.4 & \G{Cierre}: un objeto y el borde de otros se ven como una pila. & \no & No hay elementos apilados.\\
+2.5 & \G{Figura/fondo}: lo nuevo encima de lo anterior, sin perderlo. & \si & El aviso «¿Quieres probar una jugada?» flota sobre el tablero; la guía de bienvenida se abre sobre la pantalla.\\
+2.6 & \G{Destino común}: lo que se mueve junto se ve relacionado. & \no & Las piezas no se animan.\\
+\capitulo{3. Buscamos y usamos la estructura visual}
+3.1 & \G{Información breve y estructurada}: no texto corrido. & \si & Una frase con su porqué y, debajo, los motivos en tarjetas cortas.\\
+3.2 & \G{Controles específicos para cada tipo de dato}. & \si & Las jugadas se prueban moviendo la pieza; el objetivo se elige de una lista.\\
+3.3 & \G{Jerarquía visual}: secciones con etiquetas claras. & \si & «Tus errores», «Jugadas» y el nombre de la jugada en grande: «Dama a b3».\\
+3.4 & \G{Lo más importante, más arriba}. & \parc & En «Comparar», a 782 px de alto la cuarta tarjeta queda cortada y hay que desplazarse.\\
+\capitulo{4. Nuestra visión del color es limitada}
+4.1 & \G{Distinguir colores también por brillo}: probar en grises. & \si & Tu jugada es una flecha continua; la del rival, punteada. En una prueba, el marco del tablero cambia de color y además aparece una barra con texto.\\
+4.2 & \G{Usar colores distintivos}. & \si & Azul: tu jugada. Naranja: el rival. Verde: mejor jugada. Morado: tu prueba. Rojo: error.\\
+4.3 & \G{Evitar pares que no distinguen las personas daltónicas}. & \si & Rojo y verde van siempre con texto: «Vas perdiendo», «Mejor jugada».\\
+4.4 & \G{No depender solo del color}. & \mej & Además del punto lleno y el \ok, ahora el error lleva un «?» sobre su casilla en el tablero.\\
+4.5 & \G{Separar los colores oponentes fuertes}. & \si & En el gráfico, rojo y verde son tonos claros separados por una línea.\\
+\capitulo{5. Nuestra visión periférica es pobre}
+5.1 & \G{Poner el mensaje donde el usuario mira}. & \mej & Al tocar el tablero, el aviso aparece sobre el tablero. Al pasar el ratón por una jugada del texto, sus casillas se marcan en el tablero.\\
+5.2 & \G{Marcar el error de forma destacada y con un símbolo}. & \mej & «?» rojo en la casilla de destino del error, además del triángulo de alerta en la explicación.\\
+5.3 & \G{Reservar el rojo para errores}. & \si & El rojo solo marca errores y «Vas perdiendo».\\
+5.4 & \G{Ventanas emergentes, sonido y parpadeo, con moderación}. & \si & La guía de bienvenida sale solo la primera vez; nada suena ni parpadea.\\
+\capitulo{6. Leer no es natural}
+6.1 & \G{No dificultar la lectura}: nada de fuentes diminutas. & \si & El texto más pequeño mide 12 px.\\
+6.2 & \G{Vocabulario reducido y consistente}. & \mej & Frases llanas («Vas un poco peor»). Si el usuario escribe notación (Db3, Te1), se reconoce y se marca en el tablero.\\
+6.3 & \G{Dar formato para escanear}: títulos, listas, tablas. & \si & Títulos, listas y jugadas destacadas.\\
+6.4 & \G{Minimizar el texto en prosa}. & \si & Ningún párrafo pasa de tres líneas.\\
+6.5 & \G{Instrucciones con el mínimo texto}. & \si & «Mueve una pieza en el tablero para probar tu idea.»\\
+6.6 & \G{Resumen primero; el detalle, a pedido}. & \mej & El gráfico «Ver cómo fue la partida» y «¿Cómo lo sabe IAjedrez?» están cerrados hasta que se piden.\\
+\capitulo{7. Nuestra atención es limitada; nuestra memoria, imperfecta}
+7.1 & \G{La memoria de trabajo retiene de 3 a 5 elementos}. & \mej & 4 pestañas, 4 pasos, 4 jugadas para comparar y ahora como máximo 2 flechas (antes, 3).\\
+7.2 & \G{No obligar a recordar el estado ni lo ya hecho}. & \mej & «Paso X de 4» dice en qué parte de la revisión va; lo revisado lleva \ok.\\
+7.3 & \G{Evitar modos, o indicar claramente el modo activo}. & \si & En una prueba, el marco del tablero cambia de color y una barra dice «Es una prueba: tu partida no cambia».\\
+7.4 & \G{Mostrar la consulta junto a sus resultados}. & \si & Cada respuesta del chat va debajo de su pregunta.\\
+7.5 & \G{Instrucciones de varios pasos, visibles mientras se ejecutan}. & \si & «Tu turno: busca algo mejor que dama a b3» sigue visible mientras se piensa.\\
+7.6 & \G{La consistencia mejora el aprendizaje}. & \parc & El tablero no cambia de tamaño ni de lugar, pero el botón «Siguiente» se mueve: entre 420 y 622 px de alto según el paso.\\
+\capitulo{8. Los límites de la atención moldean el pensamiento y la acción}
+8.1 & \G{La herramienta no debe llamar la atención}. & \si & Tablero al centro; nada se anima.\\
+8.2 & \G{Mostrar qué ya se hizo y qué falta}. & \mej & «Revisaste 1 de 3», barra de avance y «Paso X de 4».\\
+8.3 & \G{Rastro de información fuerte}: cada opción dice a dónde lleva. & \si & «Siguiente: ver la mejor jugada», «Siguiente: comparar las opciones».\\
+8.4 & \G{Mostrar el camino desde la primera pantalla}. & \mej & Guía de bienvenida de 3 pasos y el primer error ya abierto.\\
+8.5 & \G{Retroalimentar el progreso y permitir retroceder}. & \si & «Volver a mi partida», «Deshacer» y «Error anterior».\\
+8.6 & \G{Ayudar a recordar los pasos finales}. & \si & En el último error, el botón dice «Terminar: marcar como revisado».\\
+\end{longtable}}
+
+%==================================================================================================
+\seccion{2. Análisis jerárquico de tareas}{De las tareas del usuario a las acciones en la interfaz}
+Las tareas salen del análisis de usuarios (\texttt{docs/jerarquia\_tareas.pdf}): cómo revisa hoy un jugador su partida, con un tablero en línea y un chat de IA. Aquí se muestra cómo se hace cada una dentro de la versión fácil.
+
+\vspace{2pt}
+\begin{center}\begin{tikzpicture}
+\node[tarea,text width=12cm] (o) at (0,0) {Tarea 0. Analizar sus partidas para mejorar sus decisiones\\[1pt]\normalfont Precondición: la partida está cargada y la pantalla dice «Análisis listo»};
+\foreach \t/\x/\nom/\a/\b/\c/\d in {
+ 1/-8.9/Revisar un error/1.1 Elegir el error/1.2 Entender por qué fue un error/1.3 Ver qué hizo el rival/1.4 Seguir con «Siguiente»,
+ 2/0/Comparar con otra jugada/2.1 Abrir la comparación/2.2 Revisar las jugadas/2.3 Verlas en el tablero/2.4 Decidir cuál era mejor,
+ 3/8.9/Probar una idea/3.1 Preparar la prueba/3.2 Mover la pieza/3.3 Comprobar qué pasa/3.4 Volver a la partida}{
+ \node[tarea,text width=7cm] (t\t) at (\x,-2.1) {\t. \nom};
+ \draw[azul,thick] (o.south) -- ++(0,-0.5) -| (t\t.north);
+ \foreach \s/\txt in {1/\a,2/\b,3/\c,4/\d}{
+  \node[sub,anchor=west] (s\t\s) at (\x-2.75,-2.3-1.05*\s) {\txt};
+  \draw[azul] ($(t\t.south west)+(0.35,0)$) |- (s\t\s.west);}
+}
+\end{tikzpicture}\end{center}
+
+\vspace{2pt}
+{\small\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}L{4.2cm}L{8.6cm}L{9.6cm}L{2.6cm}@{}}\toprule
+\textbf{Tarea del usuario} & \textbf{Lo que hoy hace a mano} & \textbf{Cómo lo resuelve la versión fácil} & \textbf{Clics}\\\midrule
+1. Revisar una jugada propia & Buscar la jugada en la anotación, colocar las piezas, reproducir las jugadas previas, hacer la jugada y la respuesta del rival & Elegir el error deja el tablero en esa posición, con la jugada y la amenaza dibujadas; la explicación dice qué hizo el rival & 2: el error y «Siguiente»\\
+2. Comparar con otra posible & Listar candidatas; jugar la original y una respuesta, volver atrás, jugar la alternativa y otra respuesta (5 acciones por cada par) & «Comparar» muestra 4 jugadas desde la misma posición, cada una con la respuesta del rival y cómo te deja & 3: el error, «Comparar» y una tarjeta\\
+3. Comprobar una idea & Colocar las piezas, ver a quién le toca y reproducir la secuencia jugada por jugada & «¿Qué debí jugar?» prepara la posición; se mueve la pieza y aparece qué respondería el rival & 6\\\bottomrule
+\end{tabular}}
+
+\vspace{4pt}
+Tipos de acción en las páginas siguientes: \eti{cc}{1.1.1} hacer clic \quad \eti{cm}{1.1.1} mirar o leer \quad \eti{cp}{1.1.1} pensar. Los números de la lista son los mismos que están sobre la captura.
+
+% ---------- Tarea 1
+\newpage
+{\Large\textbf{Tarea 1: revisar un error}}\hfill{\small Objetivo: saber por qué una jugada fue un error y qué hizo el rival después.}
+
+\vspace{6pt}
+\begin{minipage}[t]{0.33\linewidth}\small\linespread{1.55}\selectfont
+\textbf{\textcolor{azul}{1.1 Elegir el error}}\\
+\eti{cm}{1.1.1} Mirar «Tus errores»\\
+\eti{cc}{1.1.2} Hacer clic en «8. dama b3»
+
+\textbf{\textcolor{azul}{1.2 Entender por qué fue un error}}\\
+\eti{cm}{1.2.1} Leer la explicación\\
+\eti{cm}{1.2.2} Mirar las flechas: tu jugada (azul) y lo que podía hacer el rival (naranja)\\
+\eti{cm}{1.2.3} Pasar el ratón por «alfil de d5»: se marca en el tablero
+
+\textbf{\textcolor{azul}{1.3 Ver qué hizo el rival}}\\
+\eti{cm}{1.3.1} Leer «En tu partida el rival\ldots»\\
+\eti{cp}{1.3.2} Pensar si la amenaza seguía
+
+\textbf{\textcolor{azul}{1.4 Seguir}}\\
+\eti{cc}{1.4.1} Hacer clic en «Siguiente» (paso 1 de 4)
+
+\vspace{6pt}
+\textbf{Plan:} 1.1 $\rightarrow$ 1.2 $\rightarrow$ 1.3 $\rightarrow$ 1.4. Se repite con cada error.\\
+\textbf{Excepción:} el error también se puede elegir en la lista «Jugadas» o en el gráfico.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.65\linewidth}\vspace{0pt}
+\begin{captura}{\linewidth}{1_que_paso}
+\N{cm}{1100}{93}{1.1.1}\N{cc}{1190}{160}{1.1.2}\N{cm}{1440}{330}{1.2.1}\N{cm}{640}{455}{1.2.2}\N{cm}{1300}{360}{1.2.3}\N{cm}{1440}{470}{1.3.1}\N{cp}{1250}{505}{1.3.2}\N{cc}{1415}{641}{1.4.1}
+\end{captura}
+
+\vspace{8pt}{\small \textbf{Medido con el rastreo (Roni):} 116,3\,s frente a 60 esperados. 1.1 Elegir el error: 50,3\,s · 1.2 y 1.3 Entender y ver al rival: 66,0\,s. Siguió el camino esperado: «Tus errores» $\rightarrow$ explicación $\rightarrow$ tablero.}
+\end{minipage}
+
+% ---------- Tarea 2
+\newpage
+{\Large\textbf{Tarea 2: comparar con otra jugada}}\hfill{\small Objetivo: decidir si había una jugada mejor y cuál era.}
+
+\vspace{6pt}
+\begin{minipage}[t]{0.33\linewidth}\small\linespread{1.55}\selectfont
+\textbf{\textcolor{azul}{2.1 Abrir la comparación}}\\
+\eti{cc}{2.1.1} Hacer clic en «8. dama b3»\\
+\eti{cc}{2.1.2} Hacer clic en «Comparar» (o «Siguiente» hasta el paso 4)
+
+\textbf{\textcolor{azul}{2.2 Revisar las jugadas}}\\
+\eti{cm}{2.2.1} Leer tu jugada y cómo te deja\\
+\eti{cm}{2.2.2} Leer las otras tres
+
+\textbf{\textcolor{azul}{2.3 Verlas en el tablero}}\\
+\eti{cc}{2.3.1} Hacer clic en una tarjeta\\
+\eti{cm}{2.3.2} Mirar las flechas: la jugada y la respuesta del rival
+
+\textbf{\textcolor{azul}{2.4 Decidir cuál era mejor}}\\
+\eti{cp}{2.4.1} Elegir la que deja mejor\\
+\eti{cc}{2.4.2} Hacer clic en «Siguiente error»
+
+\vspace{6pt}
+\textbf{Plan:} 2.1 $\rightarrow$ 2.2 $\rightarrow$ 2.3 $\rightarrow$ 2.4. El paso 2.3 se repite con cada jugada que interese.\\
+\textbf{Excepción:} si la jugada que quiere comparar no aparece, la prueba en el tablero («Pruébala en el tablero»).
+\end{minipage}\hfill
+\begin{minipage}[t]{0.65\linewidth}\vspace{0pt}
+\begin{captura}{\linewidth}{4_comparar}
+\N{cc}{1190}{160}{2.1.1}\N{cc}{1291}{240}{2.1.2}\N{cm}{1440}{340}{2.2.1}\N{cm}{1440}{450}{2.2.2}\N{cc}{1150}{425}{2.3.1}\N{cm}{640}{455}{2.3.2}\N{cp}{1150}{510}{2.4.1}\N{cc}{1343}{630}{2.4.2}
+\end{captura}
+
+\vspace{8pt}{\small \textbf{Medido con el rastreo (Roni):} 152,1\,s frente a 80 esperados. 2.1 Abrir la comparación: 42,7\,s · 2.2 Revisar: 10,1\,s · 2.3 y 2.4 Verlas y decidir: 99,3\,s.}
+\end{minipage}
+
+% ---------- Tarea 3
+\newpage
+{\Large\textbf{Tarea 3: probar una idea}}\hfill{\small Objetivo: saber si una idea propia era mejor y qué respondería el rival.}
+
+\vspace{6pt}
+\begin{minipage}[t]{0.33\linewidth}\small\linespread{1.55}\selectfont
+\textbf{\textcolor{azul}{3.1 Preparar la prueba}}\\
+\eti{cc}{3.1.1} Hacer clic en «8. dama b3»\\
+\eti{cc}{3.1.2} Hacer clic en «Siguiente: ¿qué debí jugar?»\\
+\eti{cm}{3.1.3} Leer «Tu turno: busca algo mejor que dama a b3»
+
+\textbf{\textcolor{azul}{3.2 Mover la pieza}}\\
+\eti{cp}{3.2.1} Pensar una jugada\\
+\eti{cc}{3.2.2} Hacer clic en la pieza\\
+\eti{cc}{3.2.3} Hacer clic en la casilla de destino
+
+\textbf{\textcolor{azul}{3.3 Comprobar qué pasa}}\\
+\eti{cm}{3.3.1} Leer el resultado: «¡Tan buena como la mejor!»\\
+\eti{cc}{3.3.2} Hacer clic en «›» para ver la respuesta\\
+\eti{cm}{3.3.3} Mirar la jugada del rival
+
+\textbf{\textcolor{azul}{3.4 Volver a la partida}}\\
+\eti{cc}{3.4.1} Hacer clic en «Volver a mi partida»
+
+\vspace{6pt}
+\textbf{Plan:} 3.1 $\rightarrow$ 3.2 $\rightarrow$ 3.3 $\rightarrow$ 3.4. 3.2 y 3.3 se repiten con cada idea («Probar otra jugada»).\\
+\textbf{Excepción:} desde cualquier posición, tocar el tablero abre el aviso «¿Quieres probar una jugada desde aquí?».
+\end{minipage}\hfill
+\begin{minipage}[t]{0.65\linewidth}\vspace{0pt}
+\begin{captura}{\linewidth}{10_idea_movida}
+\N{cc}{1190}{160}{3.1.1}\N{cc}{1196}{240}{3.1.2}\N{cm}{790}{90}{3.1.3}\N{cp}{560}{470}{3.2.1}\N{cc}{750}{606}{3.2.2}\N{cc}{750}{472}{3.2.3}\N{cm}{1300}{425}{3.3.1}\N{cc}{885}{752}{3.3.2}\N{cm}{790}{400}{3.3.3}\N{cc}{918}{120}{3.4.1}
+\end{captura}
+
+\vspace{8pt}{\small \textbf{Medido con el rastreo (Roni):} 122,1\,s frente a 50 esperados. 3.1 Preparar: 17,6\,s · 3.2 Mover: 28,7\,s · 3.3 Comprobar: 75,9\,s (probó cuatro ideas).}
+\end{minipage}
+
+%==================================================================================================
+\seccion{3. Tiempo de cada tarea}{Rastreo ocular: \texttt{IAjedrez\_facil.html?rastreo}}
+\begin{minipage}[t]{0.32\linewidth}
+\tit{Cómo se mide}
+\begin{itemize}
+\item La persona lee la consigna y pulsa «Empezar»; el reloj corre hasta «Terminé».
+\item Cada subtarea termina sola cuando la interfaz llega a su estado; por ejemplo, abrir «Comparar» cierra la 2.1.
+\item Al terminar, la persona califica la tarea de 1 (muy difícil) a 7 (muy fácil): \textit{Single Ease Question}.
+\item El tiempo esperado es lo que debería tomar si la interfaz se entiende: 60, 80 y 50\,s.
+\end{itemize}
+
+\tit{Consignas}
+\small
+\textbf{T1.} Averigua por qué tu jugada 8 (dama a b3) fue un error y qué hizo el rival después.\\
+\textbf{T2.} Compara tu jugada 8 con otra jugada posible y decide cuál era mejor.\\
+\textbf{T3.} En lugar de tu jugada 8, prueba en el tablero una idea tuya y averigua qué respondería el rival.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.65\linewidth}
+\tit{Resultados en la versión fácil}
+{\small\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}lL{3.3cm}rrrrrrL{3.2cm}@{}}\toprule
+\textbf{Part.} & \textbf{Tarea} & \textbf{Esperado} & \textbf{Real} & \textbf{Dif. (s)} & \textbf{Camino} & \textbf{Clics} & \textbf{Facilidad} & \textbf{Subtareas (s)}\\\midrule
+\tabin{datos/tiempos_facil.tex}
+\bottomrule\end{tabular}}
+
+\vspace{4pt}
+{\footnotesize\textcolor{gris}{Camino: áreas de la interfaz que miró en el orden esperado. Subtareas: T1 = 1.1 · 1.2 y 1.3; T2 = 2.1 · 2.2 · 2.3 y 2.4; T3 = 3.1 · 3.2 · 3.3.}}
+
+\tit{Comparación con la versión anterior}
+{\small\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}L{4.2cm}rrrrr@{}}\toprule
+ & & \multicolumn{2}{c}{\textbf{Tiempo medio (n)}} & \multicolumn{2}{c}{\textbf{Facilidad (1--7)}}\\\cmidrule(lr){3-4}\cmidrule(l){5-6}
+\textbf{Tarea} & \textbf{Esperado} & \textbf{Fácil} & \textbf{Anterior} & \textbf{Fácil} & \textbf{Anterior}\\\midrule
+\tabin{datos/resumen.tex}
+\bottomrule\end{tabular}}
+
+\vspace{6pt}
+\begin{itemize}
+\item El participante de la versión fácil tardó más que lo esperado en las tres tareas, pero las calificó como \textbf{más fáciles} que los de la versión anterior en las tareas 1 y 3.
+\item En la tarea 3 preparó la prueba en 17,6\,s gracias a «Siguiente»; la mayor parte del tiempo (75,9\,s) fue probar cuatro ideas distintas.
+\item En la tarea 1, elegir el error 8 le tomó 50,3\,s: el error que se abre solo es el 7.
+\end{itemize}
+\end{minipage}
+
+%==================================================================================================
+\seccion{4. Recorrido visual, mapas de calor y evolución temporal}{Participante: Roni · precisión de la cámara ≈ 38 px}
+\begin{minipage}[t]{0.38\linewidth}
+\tit{Cómo se obtiene}
+\begin{itemize}
+\item \textbf{Mirada:} WebGazer.js estima con la cámara web dónde mira la persona, unas 30 veces por segundo, tras calibrar con 9 puntos y validar la precisión.
+\item \textbf{Fijaciones:} se agrupan las miradas que se quedan quietas (algoritmo I-DT: 120 px y 150 ms como mínimo).
+\item \textbf{Áreas de interés:} cada fijación se asigna a un elemento: tablero, explicación, «Tus errores», pasos y «Siguiente», jugadores, barra de evaluación, jugadas, chat\ldots
+\item \textbf{Recorrido:} las fijaciones numeradas en orden; el tamaño es la duración. Se compara con el camino esperado.
+\item \textbf{Mapa de calor:} dónde se acumuló el tiempo de mirada, sobre la pantalla que vio.
+\item \textbf{Evolución temporal:} la tarea en tramos de 5\,s: qué área se miró y dónde se hizo clic en cada tramo.
+\end{itemize}
+Los datos quedan en el navegador y se exportan a CSV y PNG.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.58\linewidth}
+\tit{Dónde se miró en cada tarea}
+{\small\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}L{3.6cm}rrrrrr@{}}\toprule
+\textbf{Tarea} & \textbf{Tablero} & \textbf{Explicación} & \textbf{Pasos} & \textbf{Errores} & \textbf{Jugadores} & \textbf{Otras}\\\midrule
+\tabin{datos/areas.tex}
+\bottomrule\end{tabular}}
+
+{\footnotesize\textcolor{gris}{Porcentaje del tiempo de mirada dentro de la interfaz. «Jugadores» incluye la barra de evaluación y la barra de prueba.}}
+
+\tit{Lo que muestran}
+\begin{itemize}
+\item La mirada se reparte entre el \textbf{tablero} y la \textbf{explicación}: en comparar y probar, la explicación pesa más (44--46\,\%).
+\item «Tus errores» casi no se mira (1\,\%): el error ya viene abierto y «Siguiente» guía el resto.
+\item La cabecera de jugadores y la barra de evaluación atraen la mirada al empezar (primeros 5--20\,s) y luego casi no se usan.
+\end{itemize}
+\end{minipage}
+
+\newpage
+\foreach \t/\n/\txt in {1/Revisar un error/{Calor en el aviso rojo («Después de dama a b3\ldots») y en las casillas de las flechas. El recorrido salta muchas veces entre el tablero y el panel: 278 fijaciones.},
+ 2/Comparar jugadas/{Calor en el borde izquierdo de las tarjetas, donde está el nombre de cada jugada. El tablero se mira menos: la comparación se hace leyendo.},
+ 3/Probar una idea/{Calor en la lista de ideas probadas (cuatro jugadas) y en las piezas que movió. La consigna «¿Encuentras algo mejor?» se lee al principio.}}{
+\begin{minipage}[t]{0.39\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{calor_t\t}\end{minipage}\hfill
+\begin{minipage}[t]{0.39\linewidth}\vspace{0pt}\includegraphics[width=\linewidth]{recorrido_t\t}\end{minipage}\hfill
+\begin{minipage}[t]{0.20\linewidth}\vspace{0pt}{\large\textbf{\textcolor{azul}{Tarea \t}}}\\{\small\textbf{\n}}\par\vspace{4pt}{\small\txt}\end{minipage}
+\par\vspace{5pt}
+}
+{\footnotesize\textcolor{gris}{Izquierda: mapa de calor (azul, poco tiempo; rojo, mucho). Derecha: recorrido (verde, primera mirada; rojo, última; más grande, más tiempo).}}
+
+\newpage
+{\large\textbf{\textcolor{azul}{Evolución temporal: qué se miró en cada tramo de 5 s}}}\par\vspace{4pt}
+\pgfplotsset{evol/.style={ybar stacked, bar width=4.4, width=\linewidth, height=4.6cm, ymin=0, ymax=100, xmin=0,
+ ylabel={\% del tramo}, xlabel={segundos desde que empezó la tarea}, label style={font=\footnotesize}, tick label style={font=\footnotesize},
+ axis lines*=left, ymajorgrids, grid style={linea}, enlargelimits=false,
+ cycle list={{fill=gTab,draw=none},{fill=gExp,draw=none},{fill=gPas,draw=none},{fill=gErr,draw=none},{fill=gJug,draw=none},{fill=gOtr,draw=none}}}}
+\input{datos/evolucion_t1_max.tex}\input{datos/evolucion_t2_max.tex}\input{datos/evolucion_t3_max.tex}
+\begin{center}{\small
+\tikz\fill[gTab] (0,0) rectangle (0.3,0.3); Tablero \quad \tikz\fill[gExp] (0,0) rectangle (0.3,0.3); Explicación \quad
+\tikz\fill[gPas] (0,0) rectangle (0.3,0.3); Pasos y «Siguiente» \quad \tikz\fill[gErr] (0,0) rectangle (0.3,0.3); Tus errores \quad
+\tikz\fill[gJug] (0,0) rectangle (0.3,0.3); Jugadores y evaluación \quad \tikz\fill[gOtr] (0,0) rectangle (0.3,0.3); Otras}\end{center}
+\begin{minipage}[t]{0.70\linewidth}
+\textbf{Tarea 1}\\[-2pt]\begin{tikzpicture}\begin{axis}[evol, xmax=\xmaxA, height=3.9cm]\input{datos/evolucion_t1.tex}\end{axis}\end{tikzpicture}\\
+\textbf{Tarea 2}\\[-2pt]\begin{tikzpicture}\begin{axis}[evol, xmax=\xmaxB, height=3.9cm]\input{datos/evolucion_t2.tex}\end{axis}\end{tikzpicture}\\
+\textbf{Tarea 3}\\[-2pt]\begin{tikzpicture}\begin{axis}[evol, xmax=\xmaxC, height=3.9cm]\input{datos/evolucion_t3.tex}\end{axis}\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.27\linewidth}\vspace{4pt}
+\textbf{Tarea 1.} Los primeros 45\,s mira el tablero, los jugadores y la lista de jugadas. La explicación aparece recién a los 45\,s y domina desde los 65\,s.
+
+\vspace{6pt}
+\textbf{Tarea 2.} Empieza en el tablero (0--20\,s); desde los 25\,s lee las tarjetas y alterna entre ellas y el tablero hasta decidir.
+
+\vspace{6pt}
+\textbf{Tarea 3.} Lee la consigna (15--35\,s), mueve en el tablero (35--80\,s) y vuelve a la explicación para ver el resultado de cada idea.
+
+\vspace{6pt}
+\textbf{Qué indica:} el orden real es «tablero, luego texto». En la tarea 1 la explicación llega tarde: el primer vistazo no va al aviso rojo.
+\end{minipage}
+
+%==================================================================================================
+\seccion{5. Evaluación con usuarios}{Mínimo: 5 participantes}
+\begin{minipage}[t]{0.58\linewidth}
+\tit{Participantes con datos válidos}
+{\small\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}llllL{1.2cm}L{4.4cm}@{}}\toprule
+\textbf{Part.} & \textbf{Interfaz} & \textbf{Fecha} & \textbf{Precisión} & \textbf{Tareas} & \textbf{No cuenta}\\\midrule
+\tabin{datos/participantes.tex}
+\bottomrule\end{tabular}}
+
+{\footnotesize\textcolor{gris}{$^\ast$ P01 de la carpeta \texttt{usuario02}. No se cuentan: una prueba con el ratón (0,9\,s por tarea) y una sesión de 8,1\,s con una sola tarea. La precisión de P10 (308 px) solo permite usar sus tiempos.}}
+
+\tit{Procedimiento de cada sesión}
+\begin{enumerate}[leftmargin=16pt]
+\item Abrir \texttt{IAjedrez\_facil.html?rastreo} en la misma laptop, con buena luz y la cara centrada.
+\item Escribir el código del participante y aceptar el uso de la cámara.
+\item Calibrar con 9 puntos y validar: precisión de 100 px o menos.
+\item Hacer las tres tareas; tras cada una, la pregunta de facilidad (1--7) y un comentario.
+\item Exportar los CSV y las imágenes; guardarlos en \texttt{docs/mapa\_calor/<carpeta>/}.
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.38\linewidth}
+\tit{Estado}
+\begin{center}\begin{tikzpicture}
+\foreach \i in {1,...,5}{\pgfmathsetmacro{\c}{\i<=\nfacil ? 1 : 0}
+ \ifnum\i>\nfacil\relax\draw[linea,fill=white,line width=1pt] (\i*1.1,0) circle (0.42);\node[text=gris,font=\bfseries] at (\i*1.1,0) {\i};
+ \else\fill[verde] (\i*1.1,0) circle (0.42);\node[text=white,font=\bfseries] at (\i*1.1,0) {\i};\fi}
+\end{tikzpicture}\end{center}
+\textbf{\nfacil{} de 5} participantes en la versión fácil. Con los 5, el script \texttt{datos.py} recalcula todas las tablas y gráficos de este documento.
+
+\vspace{6pt}
+\textbf{Perfil buscado} (del análisis de usuarios): jugadores por afición de 18 a 30 años, que saben usar un tablero en línea y no son expertos en notación.
+\end{minipage}
+
+%==================================================================================================
+\seccion{6. Elementos de la interfaz y su disposición}{Medidas en 1536\,$\times$\,782 píxeles}
+\begin{minipage}[t]{0.60\linewidth}\vspace{0pt}
+\begin{captura}{\linewidth}{1_que_paso}
+\caja{1035}{73}{398}{91}{A}{north east}\caja{1035}{164}{398}{427}{B}{north east}\caja{1051}{591}{366}{82}{C}{south east}
+\caja{447}{163}{564}{564}{D}{north west}\caja{447}{73}{564}{48}{E}{north west}\caja{447}{127}{564}{30}{F}{north east}
+\caja{446}{732}{566}{38}{G}{north east}\caja{102}{72}{323}{42}{H}{north east}\caja{102}{128}{323}{642}{I}{north east}\caja{1035}{673}{398}{96}{J}{north east}
+\end{captura}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.38\linewidth}\vspace{0pt}
+{\small\renewcommand{\arraystretch}{1.2}\begin{tabular}{@{}lL{3.2cm}rL{2cm}@{}}\toprule
+ & \textbf{Elemento} & \textbf{Pantalla} & \textbf{Tareas}\\\midrule
+\Mk{A} & Tus errores & 3\,\% & 1, 2 y 3\\
+\Mk{B} & Pestañas y explicación & 14\,\% & 1, 2 y 3\\
+\Mk{C} & «Siguiente · Paso X de 4» & 2,5\,\% & 1, 2 y 3\\
+\Mk{D} & Tablero & 26,5\,\% & 1, 2 y 3\\
+\Mk{E} & Jugadores (o barra de prueba) & 2,3\,\% & 3\\
+\Mk{F} & Barra de evaluación & 1,4\,\% & 1 y 2\\
+\Mk{G} & Navegación ‹ › & 1,8\,\% & 3\\
+\Mk{H} & Cómo fue la partida (plegado) & 1,1\,\% & Ninguna\\
+\Mk{I} & Jugadas & 17,2\,\% & Otra vía al error\\
+\Mk{J} & Preguntas & 3,2\,\% & Ninguna\\\bottomrule
+\end{tabular}}
+\end{minipage}
+
+\vspace{6pt}
+{\small\begin{tabular}{@{}L{12.8cm}L{12.8cm}@{}}
+\textbf{Dónde está cada cosa y por qué} & \\
+\textbf{Derecha (A, B, C, J):} el camino de las tres tareas en una sola columna: elegir el error, leer y pulsar «Siguiente». & \textbf{Centro (D, E, F, G):} el tablero, lo más grande; encima quién juega y cómo va la partida; debajo, avanzar jugada a jugada.\\
+\textbf{Izquierda (H, I):} lo que ninguna tarea necesita: el gráfico, plegado, y la lista completa de jugadas. & \textbf{Arriba:} la guía (?) e «Importar partida», que se usan una vez.\\
+\end{tabular}}
+
+\newpage
+\begin{minipage}[t]{0.56\linewidth}
+\tit{Qué tan fácil es llegar a cada botón}
+Ley de Fitts: la dificultad es $\log_2(D/W+1)$, donde $D$ es la distancia desde el clic anterior y $W$ el lado más corto del botón.
+
+\vspace{4pt}
+{\renewcommand{\arraystretch}{1.2}\begin{tabular}{@{}L{4.4cm}L{4.5cm}rrrr@{}}\toprule
+\textbf{Desde} & \textbf{Hasta} & \textbf{Distancia} & \textbf{Lado} & \textbf{Dificultad} & \textbf{Antes}\\\midrule
+\rowcolor{fondo}\multicolumn{6}{@{}l}{\textbf{\textcolor{azul}{1. Revisar un error}}}\\
+Error «8. dama b3» & «Siguiente» & 515 px & 39 px & 3,8 & 4,1\\
+\rowcolor{fondo}\multicolumn{6}{@{}l}{\textbf{\textcolor{azul}{2. Comparar con otra jugada}}}\\
+Error «8. dama b3» & Pestaña «Comparar» & 160 px & 28 px & 2,7 & 3,1\\
+«Comparar» & Una tarjeta & 170 px & 58 px & 2,0 & 1,6\\
+\rowcolor{fondo}\multicolumn{6}{@{}l}{\textbf{\textcolor{azul}{3. Probar una idea}}}\\
+Error «8. dama b3» & «Siguiente: ¿qué debí jugar?» & 515 px & 39 px & 3,8 & 2,6\\
+«Siguiente» & La pieza & 615 px & 67 px & 3,3 & 3,6\\
+La pieza & La casilla & 134 px & 67 px & 1,6 & 1,9\\
+La casilla & Ver la respuesta (›) & 311 px & 38 px & 3,2 & 2,9\\
+Ver la respuesta (›) & «Volver a mi partida» & 659 px & 34 px & 4,3 & 4,5\\
+\bottomrule\end{tabular}}
+
+\vspace{6pt}
+\begin{itemize}
+\item Los botones que cierran cada tarea («Siguiente», «Volver a mi partida») bajaron de dificultad.
+\item En la tarea 3 empezar cuesta más: antes era una pestaña cercana; ahora es «Siguiente», abajo. A cambio, el mismo botón sirve en las tres tareas.
+\item «Siguiente» no tiene una altura fija: está entre 420 y 622 px según el paso. Fijarlo al pie del panel bajaría la dificultad y lo haría predecible.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.40\linewidth}
+\tit{Qué cambió respecto a la versión anterior}
+{\small\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}L{4.9cm}L{4.9cm}@{}}\toprule
+\textbf{Antes} & \textbf{Ahora}\\\midrule
+Gráfico de la partida siempre abierto. & Plegado: «Ver cómo fue la partida».\\
+Barra «Tu partida» sobre el tablero en todo momento. & Solo aparece en una prueba; en la partida se ven los jugadores.\\
+Leyenda de 3 flechas bajo el tablero. & Sin leyenda; como máximo 2 flechas.\\
+«Error anterior» y «Siguiente error», dos botones iguales. & Un botón principal, «Siguiente», y un enlace «Error anterior».\\
+Notación de las jugadas solo en texto. & Al pasar el ratón por una jugada, se marca en el tablero.\\\bottomrule
+\end{tabular}}
+\end{minipage}
+
+%==================================================================================================
+\seccion{7. Simplicidad}{Qué se quitó, qué se agregó y cuánto texto se ve}
+\begin{minipage}[t]{0.495\linewidth}\includegraphics[width=\linewidth]{anterior}\\[-1pt]{\footnotesize\textcolor{gris}{Versión anterior: gráfico abierto, barra de modo, leyenda y tres tipos de flecha.}}\end{minipage}\hfill
+\begin{minipage}[t]{0.495\linewidth}\includegraphics[width=\linewidth]{1_que_paso}\\[-1pt]{\footnotesize\textcolor{gris}{Versión fácil: gráfico plegado, jugadores, barra de evaluación y un solo botón principal.}}\end{minipage}
+
+\vspace{6pt}
+\begin{minipage}[t]{0.33\linewidth}
+\tit{Palabras visibles}
+{\small\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}lrrr@{}}\toprule
+\textbf{Pestaña} & \textbf{Antes} & \textbf{Ahora} & \textbf{Cambio}\\\midrule
+¿Qué pasó? & 271 & 230 & $-$15\,\%\\
+¿Qué debí jugar? & 130 & 152 & +17\,\%\\
+Comparar & 210 & 217 & +3\,\%\\
+Cómo sigue & 155 & 158 & +2\,\%\\\bottomrule
+\end{tabular}}
+
+{\footnotesize\textcolor{gris}{Palabras en pantalla sin desplazarse y sin contar el tablero, medidas igual en las dos versiones. En «¿Qué debí jugar?» se suma la instrucción de «Siguiente».}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\linewidth}
+\tit{Qué se quitó}
+\begin{itemize}
+\item La leyenda de flechas.
+\item La barra de modo cuando se ve la partida.
+\item La tercera flecha («lo que jugó el rival»): ya lo dice el texto.
+\item El gráfico abierto: queda plegado.
+\item El botón «Mostrar la mejor jugada», duplicado de «Siguiente».
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\linewidth}
+\tit{Qué se agregó y por qué}
+\begin{itemize}
+\item \textbf{«Siguiente · Paso X de 4»:} una sola decisión por vez.
+\item \textbf{Jugadores y barra de evaluación:} cómo va la partida sin leer.
+\item \textbf{Jugadas marcadas en el tablero:} no hace falta saber notación.
+\item \textbf{Guía de bienvenida (?):} solo la primera vez.
+\end{itemize}
+\textbf{Balance:} el texto casi no bajó; lo que bajó es lo que hay que decidir a la vez. Hay 49 controles en pantalla, frente a 48 antes, pero uno solo es el principal.
+\end{minipage}
+
+%==================================================================================================
+\seccion{8. Resultados}{Con \nfacil{} participante en la versión fácil y \nanterior{} en la anterior}
+\begin{minipage}[t]{0.47\linewidth}
+\tit{Facilidad de aprendizaje: cuánto demoran}
+{\small\renewcommand{\arraystretch}{1.3}\begin{tabular}{@{}L{3.9cm}rrrrr@{}}\toprule
+ & & \multicolumn{2}{c}{\textbf{Tiempo medio (n)}} & \multicolumn{2}{c}{\textbf{Facilidad}}\\\cmidrule(lr){3-4}\cmidrule(l){5-6}
+\textbf{Tarea} & \textbf{Esperado} & \textbf{Fácil} & \textbf{Anterior} & \textbf{Fácil} & \textbf{Ant.}\\\midrule
+\tabin{datos/resumen.tex}
+\bottomrule\end{tabular}}
+
+\vspace{6pt}
+\begin{itemize}
+\item \textbf{Tiempo:} las tres tareas tardaron entre 1,9 y 2,4 veces lo esperado.
+\item \textbf{Facilidad:} la tarea 3, la más difícil de la versión anterior (3,0), subió a 5; la tarea 1, de 4,3 a 6.
+\item \textbf{Camino:} siguió el camino esperado completo en las tres tareas (3 de 3, 4 de 4 y 4 de 4).
+\item \textbf{Aprendizaje:} en una segunda sesión el mismo participante no fue más rápido en la tarea 1 (107 $\rightarrow$ 116\,s) y apenas en la 2 (160 $\rightarrow$ 152\,s): el tiempo se va en pensar las jugadas, no en encontrar los botones.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\linewidth}
+\tit{Mapa de calor de cada tarea}
+\begin{tikzpicture}
+\foreach \t in {1,2,3}{\node[anchor=north west,inner sep=0] at ({(\t-1)*4.55},0) {\includegraphics[width=4.4cm]{calor_t\t}};
+ \node[anchor=north west,font=\footnotesize\bfseries] at ({(\t-1)*4.55},-2.4) {Tarea \t};}
+\end{tikzpicture}
+
+\vspace{2pt}
+\begin{itemize}
+\item \textbf{T1:} el aviso rojo y las casillas de las flechas.
+\item \textbf{T2:} los nombres de las jugadas en las tarjetas.
+\item \textbf{T3:} la lista de ideas probadas y las piezas movidas.
+\end{itemize}
+{\footnotesize\textcolor{gris}{Las imágenes completas están en la sección 4.}}
+\end{minipage}
+
+\newpage
+{\large\textbf{\textcolor{azul}{Cuadro de mejora de la interfaz}}}\par\vspace{4pt}
+{\small\renewcommand{\arraystretch}{1.3}\begin{longtable}{@{}L{5.4cm}L{7.6cm}L{9.2cm}L{3.2cm}@{}}\toprule
+\textbf{Problema} & \textbf{Evidencia} & \textbf{Mejora} & \textbf{Estado}\\\midrule\endhead
+\rowcolor{fondo}\multicolumn{4}{@{}l}{\textbf{\textcolor{azul}{De la versión anterior a la versión fácil}}}\\
+Probar una idea era la tarea más difícil & Versión anterior: facilidad 3,0 de 7 y 89,6\,s frente a 50 esperados & «Siguiente · Paso X de 4» lleva a «¿Qué debí jugar?»; el rival responde solo si le toca & Hecho: facilidad 5\\
+Había que entender notación & Análisis de usuarios: les cuesta reproducir una jugada escrita & Jugadas en palabras; al pasar el ratón se marcan sus casillas en el tablero & Hecho\\
+Demasiados elementos a la vez & 3 flechas, leyenda, barra de modo y gráfico abiertos al mismo tiempo & Máximo 2 flechas, sin leyenda, gráfico plegado, barra solo en las pruebas & Hecho\\
+No se sabía qué hacer después & Dos botones iguales al pie: «Error anterior» y «Siguiente error» & Un solo botón principal que dice a dónde lleva & Hecho\\
+\rowcolor{fondo}\multicolumn{4}{@{}l}{\textbf{\textcolor{azul}{Lo que falta mejorar en la versión fácil}}}\\
+El botón «Siguiente» se mueve & Su altura va de 420 a 622 px según el paso (guías 1.2 y 7.6) & Fijarlo al pie del panel & Propuesta\\
+Cuesta encontrar un error que no es el primero & T1: 50,3\,s para elegir el error 8; «Tus errores» recibe el 1\,\% de la mirada & Fichas de error más grandes y con el nombre completo («Dama a b3») & Propuesta\\
+La explicación se lee tarde & T1: la explicación aparece recién a los 45\,s; antes mira el tablero & Llevar la mirada al texto: marcar en el tablero las casillas del aviso al abrir el error & Propuesta\\
+Sin leyenda, las flechas dependen de la guía & Guía 1.1, en parte & Mostrar qué es cada flecha al pasar el ratón sobre ella & Propuesta\\
+El ámbar de las jugadas citadas se parece al naranja del rival & Guía 1.2, en parte & Otro color para las jugadas citadas & Propuesta\\
+En «Comparar» la cuarta jugada queda cortada & Guía 3.4, a 782 px de alto & Tarjetas más compactas & Propuesta\\
+Probar ideas sin pista alarga la tarea 3 & T3: 75,9\,s en comprobar; probó 4 ideas, todas peores & Tras dos ideas peores, sugerir «Siguiente: ver la mejor jugada» & Propuesta\\
+Faltan participantes & \nfacil{} de 5 en la versión fácil & Completar las sesiones y volver a generar este documento con \texttt{datos.py} & Pendiente\\
+\bottomrule\end{longtable}}
+\end{document}
