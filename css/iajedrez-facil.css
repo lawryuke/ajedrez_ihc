@@ -1,0 +1,265 @@
+/* IAjedrez · versión fácil. Se carga después de iajedrez.css y solo cambia lo necesario. */
+
+/* Ayuda */
+.btn-ayuda{width:36px;padding:8px 0;font-size:15px}
+.guia h2{margin:0;font-size:20px}
+.guia-pasos{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:10px}
+.guia-pasos li{display:flex;gap:12px;align-items:flex-start;background:#f5f7fb;border-radius:12px;padding:10px 12px}
+.guia-pasos b{display:block;font-size:15px}
+.guia-pasos small{display:block;color:var(--muted);font-size:13.5px;line-height:1.4}
+.guia-n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;display:grid;place-items:center}
+.guia .imp-principal{padding:11px 22px;font-size:15px}
+
+/* Gráfico plegado: es un apoyo, no el camino principal. */
+.graf-card summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.graf-card summary::-webkit-details-marker{display:none}
+.graf-card summary::before{content:"▸";color:var(--muted);font-size:13px;transition:transform .15s}
+.graf-card[open] summary::before{transform:rotate(90deg)}
+.graf-card:not([open]){padding-bottom:12px}
+.graf-card[open] summary{margin-bottom:8px}
+.graf-card summary h2{margin:0}
+
+/* Lista: piezas blancas en blanco. */
+.fig-w{color:#fff;-webkit-text-stroke:1px #1e293b;paint-order:stroke fill}
+.jug.on .fig-w{-webkit-text-stroke:1px #fff;color:var(--blue)}
+.echip-n{font-weight:500;color:var(--muted);margin-right:1px}
+
+/* Modo: la barra dice en grande qué se ve, y el tablero lleva un borde del mismo color. */
+.modo-txt b{font-size:15px}
+#tablero .tablero{transition:box-shadow .2s}
+#tablero[data-modo="explorar"] .tablero,#tablero[data-modo="intento"] .tablero{box-shadow:0 0 0 5px #8b5cf6,0 2px 10px #12284a24}
+#tablero[data-modo="mejor"] .tablero,#tablero[data-modo="comparar"] .tablero{box-shadow:0 0 0 5px #22a05a,0 2px 10px #12284a24}
+#tablero[data-modo="linea"] .tablero{box-shadow:0 0 0 5px #e0a03a,0 2px 10px #12284a24}
+.btn-volver{font-size:13px;padding:8px 12px}
+
+/* Leyenda y avisos encima del tablero, junto a la barra de modo. */
+.leyenda{min-height:24px;align-items:center}
+.exp-msg{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;font-size:14px}
+.exp-msg .mini{font-size:13px;padding:4px 10px}
+
+/* «Te toca» cuando es tu turno. */
+#j-abajo.turno::after{content:"Te toca"}
+
+/* Valoraciones en frase: antes → después. */
+.cambio span:not(.ev){font-size:12px}
+
+/* Pie: un solo botón principal. */
+.rev-pie{align-items:center}
+.rev-pie .link{font-size:13px;color:var(--muted)}
+.rev-pie .link:disabled{opacity:0}
+.sig{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto}
+.sig-et{font-size:12px;color:var(--muted);font-weight:600}
+.btn-sig{padding:11px 18px;font-size:14px}
+
+/* Portátiles chicos (1021–1180 px): columnas laterales más angostas para que el tablero no se achique. */
+@media (min-width:1021px) and (max-width:1180px){
+  .app{grid-template-columns:200px minmax(0,1fr) minmax(320px,370px)}
+}
+
+/* Pestañas en dos filas parejas en pantallas chicas. */
+@media (max-width:1020px){
+  .pt{flex:1 1 45%}
+  .tab-zona{height:min(100vw + 100px,86vh)}
+  .coord{font-size:3.6cqw}
+}
+
+/* El botón «Siguiente» siempre a la vista, aunque el panel sea largo. */
+.rev-pie{position:sticky;bottom:-14px;background:var(--card);padding-bottom:12px;margin-bottom:-12px;z-index:1}
+@media (max-width:1020px){ .rev-pie{position:static;margin-bottom:0} }
+
+/* En portátiles chicos la barra de modo puede ocupar dos líneas en vez de cortar el título. */
+@media (min-width:1021px) and (max-width:1180px){
+  .modo{height:auto;min-height:48px}
+  .modo-txt b{white-space:normal}
+}
+/* Pantallas chicas: primero ‹ jugada ›, y debajo «Deshacer» y «¿Qué esperas conseguir?». */
+@media (max-width:1020px){
+  .nav .deshacer,.nav .meta{order:5}
+  .nav .meta{flex:1;min-width:0}
+  .modo-ic{display:none}
+}
+@media (min-width:1021px) and (max-width:1180px){
+  .modo-t{flex-wrap:wrap;row-gap:2px}
+  .modo-txt b{overflow:visible}
+  .nav{flex-wrap:wrap;row-gap:6px}
+  .nav .deshacer,.nav .meta{position:static;order:5;max-width:none}
+  .nav .meta{flex:1;min-width:0}
+}
+/* Salto de línea en la navegación: «Deshacer» y el objetivo van en una fila propia. */
+@media (max-width:1180px){
+  .nav{flex-wrap:wrap;row-gap:6px}
+  .nav::before{content:"";order:4;flex-basis:100%;height:0}
+  .nav .meta{flex-direction:row;align-items:center;gap:6px;flex:0 1 auto}
+}
+
+/* ---------- Tablero al centro, con los dos jugadores en una fila encima (tú a la izquierda, el rival a la derecha)
+   y la evaluación en una barra debajo. Todo mide lo mismo que el tablero. ---------- */
+.tab-zona{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.tab-zona>*{--tb:min(100cqw,100cqh - 84px)}
+.tab-zona .tablero{position:relative;left:auto;top:auto;width:var(--tb)}
+.jugadores{width:var(--tb);flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tab-zona .jugador{position:static;max-width:50%;height:38px;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);gap:8px;font-size:15px}
+.tab-zona .jugador.b,.tab-zona .jugador.w{background:transparent;color:var(--ink)}
+#j-arriba{flex-direction:row-reverse;text-align:right}
+.tab-zona .jugador b{min-width:0}
+.tab-zona .jugador .jp{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:19px;flex:none}
+.jugador.w .jp{background:#fff;color:#1e293b;border:1.5px solid #aebccd}
+.jugador.b .jp{background:#1f2a3c;color:#fff;border:1.5px solid #1f2a3c}
+.tab-zona .jugador.turno .jp{box-shadow:0 0 0 3px var(--blue-s),0 0 0 5px var(--blue)}
+.jugador.turno::after,#j-abajo.turno::after{position:static;margin:0;top:auto;bottom:auto;font-size:12px;padding:2px 9px}
+
+/* Barra de evaluación: tu parte con el color de tus piezas, y la frase al lado. */
+.ev-barra{width:var(--tb);height:26px;flex:none;display:flex;align-items:center;gap:8px}
+.ev-pista{position:relative;flex:1;height:12px;border-radius:99px;overflow:hidden;border:1px solid #aebccd}
+.ev-pista.yo-w{background:#1f2a3c}.ev-pista.yo-b{background:#fff}
+.ev-pista i{position:absolute;inset:0 auto 0 0;transition:width .35s}
+.ev-pista.yo-w i{background:#fff}.ev-pista.yo-b i{background:#1f2a3c}
+.ev-pista::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed #94a3b8}
+.ev-barra .ev{flex:none}
+.ev-barra .ev-oculta{font-size:12.5px;color:var(--muted);flex:none}
+@media (prefers-reduced-motion:reduce){.ev-pista i{transition:none}}
+
+/* Marca del error sobre la casilla de la jugada. */
+.marca-err{position:absolute;top:-2%;right:-2%;z-index:3;width:34%;height:34%;min-width:16px;min-height:16px;border-radius:50%;display:grid;place-items:center;
+  font:800 max(11px,3.4cqw)/1 Inter,system-ui,sans-serif;color:#fff;background:var(--red);border:2px solid #fff;box-shadow:0 1px 4px #0005;pointer-events:none}
+.marca-err.impre{background:#d18a1c}
+.marca-err.ok{background:var(--green)}
+
+/* ---------- Columnas pegadas al tablero ----------
+   La columna central mide lo mismo que el tablero (el alto libre de la ventana), y las tres columnas se centran juntas:
+   «Jugadas» y «Tus errores» quedan al lado del tablero, sin espacio vacío entre medio. */
+@media (min-width:1021px){
+  .app{grid-template-columns:minmax(230px,270px) minmax(0,calc(100vh - 290px)) minmax(370px,450px);justify-content:center}
+}
+@media (min-width:1021px) and (max-width:1180px){
+  .app{grid-template-columns:200px minmax(0,calc(100vh - 290px)) minmax(320px,370px)}
+}
+
+/* ---------- Proporciones como en Chessiro ----------
+   En 1920 px: columna izquierda ~400 px, tablero al centro, columna derecha ~480 px, con más aire entre ellas.
+   Las columnas crecen con el ancho de la ventana (vw) hasta ese tope, y no bajan de un mínimo legible. */
+@media (min-width:1021px){
+  .app{gap:22px;padding:16px 22px;
+    grid-template-columns:clamp(230px,21vw,400px) minmax(0,calc(100vh - 290px)) clamp(340px,25vw,480px)}
+}
+/* Menos alto en las barras alrededor del tablero: el tablero gana tamaño, como en Chessiro. */
+@media (min-width:1021px){
+  .app{padding:12px 22px}
+  .col-centro{gap:4px}
+  .modo{height:42px}
+  .leyenda{min-height:20px}
+  .jugadores,.tab-zona .jugador{height:34px}
+  .ev-barra{height:20px}
+  .tab-zona{gap:5px}
+  .tab-zona>*{--tb:min(100cqw,100cqh - 66px)}
+  .app{grid-template-columns:clamp(230px,21vw,400px) minmax(0,calc(100vh - 216px)) clamp(340px,25vw,480px)}
+}
+/* La columna derecha tiene texto: no baja de 400 px en pantallas grandes. En portátiles chicos se vuelve más angosta. */
+@media (min-width:1021px){
+  .app{grid-template-columns:clamp(220px,21vw,400px) minmax(0,calc(100vh - 216px)) clamp(400px,25vw,480px)}
+  .cambio{flex-wrap:wrap;row-gap:4px}
+}
+@media (min-width:1021px) and (max-width:1300px){
+  .app{gap:16px;padding:12px 16px;grid-template-columns:clamp(200px,18vw,240px) minmax(0,calc(100vh - 216px)) clamp(340px,29vw,380px)}
+}
+
+/* ---------- Encima del tablero, como en Chessiro ----------
+   Una fila con los dos jugadores (avatar, nombre, reloj, piezas capturadas y ventaja) y una barra de evaluación ancha
+   con la frase adentro. Sin barra de modo ni leyenda al ver la partida: en una prueba, la misma fila muestra qué se ve
+   y el botón para volver (así el tablero no cambia de tamaño). Los avisos flotan sobre el tablero. */
+.tab-zona{position:relative;gap:6px}
+.tab-zona>*{--tb:min(100cqw,100cqh - 92px)}
+.fila-top{width:var(--tb);height:48px;flex:none}
+.tab-zona.en-vista .jugadores{display:none}
+#modo:empty{display:none}
+.fila-top .modo{height:48px;margin:0}
+.jugadores{width:100%;height:48px}
+.tab-zona .jugador{height:48px;gap:10px;max-width:50%;overflow:visible}
+.jugador.turno::after,#j-abajo.turno::after{content:none!important}
+
+.jav{position:relative;width:42px;height:42px;flex:none}
+.jav svg{width:100%;height:100%;border-radius:50%;fill:#f1f6ff}
+.jav.yo svg{background:#1d8f86}
+.jav.riv svg{background:#4d9a43}
+.jav-pieza{position:absolute;right:-4px;bottom:-4px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;
+  font:12px/1 "DejaVu Sans","Segoe UI Symbol",sans-serif;border:1.5px solid}
+.jav-pieza.w{background:#fff;color:#1e293b;border-color:#aebccd}
+.jav-pieza.b{background:#1f2a3c;color:#fff;border-color:#fff}
+.tab-zona .jugador.turno .jav svg{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue)}
+.jtxt{display:flex;flex-direction:column;gap:3px;min-width:0}
+#j-arriba .jtxt{align-items:flex-end}
+.jnom{display:flex;align-items:center;gap:6px;font-size:15px;min-width:0}
+.jnom b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#j-arriba .jnom,#j-arriba .jdet{flex-direction:row-reverse}
+.jturno{background:var(--blue);color:#fff;border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.jdet{display:flex;align-items:center;gap:7px;min-height:20px}
+.jreloj{font:600 13px/1.5 ui-monospace,"SFMono-Regular",Menlo,monospace;background:#eef2f7;color:var(--ink2);border-radius:6px;padding:0 7px}
+.jreloj.on{background:var(--ink);color:#fff}
+.jcap{display:flex;font:15px/1 "DejaVu Sans","Segoe UI Symbol",sans-serif;color:#64748b}
+.jcap span+span{margin-left:-4px}
+.jmas{font-size:12.5px;font-weight:700;color:var(--muted)}
+
+.ev-barra{width:var(--tb);height:30px;flex:none;display:block}
+.evb{position:relative;height:30px;border-radius:9px;overflow:hidden;border:1px solid #9fb0c4}
+.evb.yo-w{background:#1f2a3c}.evb.yo-w i{background:#fff}
+.evb.yo-b{background:#fff}.evb.yo-b i{background:#1f2a3c}
+.evb i{position:absolute;inset:0 auto 0 0;transition:width .35s}
+.evb::after{content:"";position:absolute;left:50%;top:5px;bottom:5px;border-left:1px dashed #94a3b8;opacity:.7}
+.evb-txt{position:absolute;top:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:13.5px;font-weight:700;z-index:1}
+.evb-txt.izq{left:0}.evb-txt.der{right:0}
+.evb.yo-w .izq,.evb.yo-b .der{color:var(--ink)}
+.evb.yo-w .der,.evb.yo-b .izq{color:#fff}
+.evb.neutra .evb-txt{font-weight:600}
+@media (prefers-reduced-motion:reduce){.evb i{transition:none}}
+
+.tab-zona .leyenda{position:absolute;left:50%;transform:translateX(-50%);z-index:5;min-height:0;width:max-content;max-width:calc(var(--tb) - 24px);
+  top:calc((100cqh - var(--tb) - 92px) / 2 + 100px)}
+.tab-zona .leyenda:empty{display:none}
+.tab-zona .leyenda .exp-msg{background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 24px #12284a33;padding:8px 14px}
+@media (min-width:1021px){
+  .jugadores,.tab-zona .jugador{height:48px}
+  .ev-barra{height:30px}
+  .tab-zona>*{--tb:min(100cqw,100cqh - 92px)}
+}
+
+/* Pantallas chicas: la zona del tablero crece con su contenido. */
+@media (max-width:1020px){
+  .tab-zona{height:auto;container-type:inline-size;padding:0}
+  .tab-zona>*{--tb:100cqw}
+  .fila-top{height:auto;min-height:48px}
+  .fila-top .modo{height:auto}
+  .tab-zona .leyenda{position:static;transform:none;max-width:100%}
+}
+
+/* ---------- Tablero con marco y piezas dibujadas (como Chessiro, con los colores de IAjedrez) ----------
+   El marco (#tablero) mide lo mismo que las barras de arriba; las coordenadas van en el marco, fuera de las casillas.
+   En una prueba, el marco toma el color del modo (violeta, verde o ámbar). */
+#tablero{display:grid;grid-template-columns:20px auto;grid-template-rows:auto 20px;grid-template-areas:"f t" ". c";
+  padding:8px 8px 0 0;border-radius:14px;background:#6b829a;box-shadow:0 2px 12px #12284a2e;transition:background .2s}
+.tab-zona .tablero{grid-area:t;width:calc(var(--tb) - 28px);border-radius:4px;box-shadow:none!important}
+.coord{display:none}
+.marco-filas{grid-area:f;display:flex;flex-direction:column}
+.marco-cols{grid-area:c;display:flex}
+.marco-filas span,.marco-cols span{flex:1;display:grid;place-items:center;font-size:12px;font-weight:600;color:#e6ecf3}
+#tablero[data-modo="explorar"],#tablero[data-modo="intento"]{background:#7c5bd6}
+#tablero[data-modo="mejor"],#tablero[data-modo="comparar"]{background:#2f8f5b}
+#tablero[data-modo="linea"]{background:#c28a2c}
+@media (prefers-reduced-motion:reduce){#tablero{transition:none}}
+
+.pieza.pz{width:92%;height:92%;font-size:0;color:transparent;-webkit-text-stroke:0;text-shadow:none;background:center/contain no-repeat}
+.pieza.pz.wK{background-image:url(../static/piezas/staunty/wK.svg)}.pieza.pz.bK{background-image:url(../static/piezas/staunty/bK.svg)}
+.pieza.pz.wQ{background-image:url(../static/piezas/staunty/wQ.svg)}.pieza.pz.bQ{background-image:url(../static/piezas/staunty/bQ.svg)}
+.pieza.pz.wR{background-image:url(../static/piezas/staunty/wR.svg)}.pieza.pz.bR{background-image:url(../static/piezas/staunty/bR.svg)}
+.pieza.pz.wB{background-image:url(../static/piezas/staunty/wB.svg)}.pieza.pz.bB{background-image:url(../static/piezas/staunty/bB.svg)}
+.pieza.pz.wN{background-image:url(../static/piezas/staunty/wN.svg)}.pieza.pz.bN{background-image:url(../static/piezas/staunty/bN.svg)}
+.pieza.pz.wP{background-image:url(../static/piezas/staunty/wP.svg)}.pieza.pz.bP{background-image:url(../static/piezas/staunty/bP.svg)}
+
+/* ---------- Jugadas nombradas en el panel derecho ----------
+   Subrayadas en ámbar (el color de «lo que señalas en el texto»). Al pasar el ratón o tocarlas, el tablero marca de dónde
+   salió la pieza y adónde llegó, con una flecha del mismo color. */
+.jref{font-weight:700;text-decoration:underline 2px #e0a03a;text-underline-offset:3px;border-radius:4px;cursor:pointer;padding:0 1px}
+.jref:hover,.jref.on,.jref:focus-visible{background:#fde9c0;text-decoration-color:#d97706}
+.msg-q .jref{text-decoration-color:#fcd38d}
+.msg-q .jref:hover,.msg-q .jref.on{background:#ffffff33}
+.casilla.ref-de{background-image:linear-gradient(#f59e0b55,#f59e0b55)}
+.casilla.ref-a{background-image:linear-gradient(#f59e0b99,#f59e0b99)}
