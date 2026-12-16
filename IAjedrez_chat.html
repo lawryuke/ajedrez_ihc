@@ -101,6 +101,11 @@
 .jref:hover,.jref.on,.jref:focus-visible{background:#fde9c0;text-decoration-color:#d97706;outline:none}
 .msg.yo .jref{text-decoration-color:#fcd38d}.msg.yo .jref:hover,.msg.yo .jref.on{background:#ffffff33}
 .board-panel .casilla.ref-de{background-image:linear-gradient(#f59e0b55,#f59e0b55)}.board-panel .casilla.ref-a{background-image:linear-gradient(#f59e0b99,#f59e0b99)}
+/* Casillas y piezas nombradas en el texto («caballo de a5», «en a4», «d5–c4–b3»): punteado verde azulado; en el tablero, la casilla se enmarca. */
+.sref{text-decoration:underline dotted 2px #0d9488;text-underline-offset:3px;border-radius:4px;cursor:pointer;padding:0 1px}
+.sref:hover,.sref.on,.sref:focus-visible{background:#ccf1ec;text-decoration-style:solid;outline:none}
+.msg.yo .sref{text-decoration-color:#99f6e4}.msg.yo .sref:hover,.msg.yo .sref.on{background:#ffffff33}
+.board-panel .casilla.ref-sq{background-image:linear-gradient(#14b8a666,#14b8a666);box-shadow:inset 0 0 0 3px #0d9488;z-index:1}
 @media(max-width:1020px){.board-panel .tab-zona{flex:none;container-type:inline-size;height:auto}.board-panel .tab-zona>*{--tb:100cqw}.board-panel .nav-b{width:130px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#tablero,.board-panel .evb i{transition:none}}
 /* Panel derecho: conversación */
@@ -703,23 +708,42 @@ function enlazarJugadas(){
     frag.append(t.slice(ult,m.index));const sp=document.createElement('span');
     sp.className='jref';sp.dataset.from=j.from;sp.dataset.to=j.to;sp.tabIndex=0;sp.title=`Ver en el tablero: de ${j.from} a ${j.to}`;sp.textContent=m[0];
     frag.append(sp);ult=m.index+m[0].length;}
-   if(!hubo)continue;frag.append(t.slice(ult));n.replaceWith(frag);}}}
+   if(!hubo)continue;frag.append(t.slice(ult));n.replaceWith(frag);}}
+ enlazarCasillas();}
+// Casillas sueltas en el texto: «caballo de a5», «la dama negra de d7», «en a4», «la casilla b3», «diagonal d5–c4–b3».
+// Se marca la pieza con su casilla, o solo la casilla; una cadena unida con guiones marca todas sus casillas.
+// Corre después de enlazarJugadas: lo que ya es jugada no se toca, y «Ae3» o «exd5» no cuentan (hay una letra pegada).
+const RE_CASILLA=/(?<![\wáéíóúñ])(?:(?:[Rr]ey|[Dd]ama|[Rr]eina|[Tt]orre|[Aa]lfil|[Cc]aballo|[Pp]e[oó]n)(?: (?:blanc[oa]|negr[oa]))? de )?[a-h][1-8](?:\s*[–—-]\s*[a-h][1-8])*(?![\wáéíóúñ])/g;
+function enlazarCasillas(){
+ for(const raiz of [$('hilo'),$('sugs'),$('acuerdo')]){
+  const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.jref,.sref,.lin,textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodos=[];while(w.nextNode())nodos.push(w.currentNode);
+  for(const n of nodos){const t=n.nodeValue;RE_CASILLA.lastIndex=0;if(!RE_CASILLA.test(t))continue;RE_CASILLA.lastIndex=0;
+   const frag=document.createDocumentFragment();let ult=0,m;
+   while((m=RE_CASILLA.exec(t))){const sqs=m[0].match(/[a-h][1-8]/g);
+    frag.append(t.slice(ult,m.index));const sp=document.createElement('span');
+    sp.className='sref';sp.dataset.sqs=sqs.join(' ');sp.tabIndex=0;sp.title=`Ver en el tablero: ${sqs.join(', ')}`;sp.textContent=m[0];
+    frag.append(sp);ult=m.index+m[0].length;}
+   frag.append(t.slice(ult));n.replaceWith(frag);}}}
 function marcarJugadaTexto(ref){
- document.querySelectorAll('#board .ref-de,#board .ref-a').forEach(b=>b.classList.remove('ref-de','ref-a'));
+ document.querySelectorAll('#board .ref-de,#board .ref-a,#board .ref-sq').forEach(b=>b.classList.remove('ref-de','ref-a','ref-sq'));
  document.querySelectorAll('#board .ref-flecha').forEach(g=>g.remove());
- document.querySelectorAll('.jref.on').forEach(x=>x.classList.remove('on'));
- if(!ref)return;ref.classList.add('on');const {from,to}=ref.dataset;
+ document.querySelectorAll('.jref.on,.sref.on').forEach(x=>x.classList.remove('on'));
+ if(!ref)return;ref.classList.add('on');
+ if(ref.classList.contains('sref')){ref.dataset.sqs.split(' ').forEach(q=>{const b=document.querySelector(`#board [data-sq="${q}"]`);if(b)b.classList.add('ref-sq');});return;}
+ const {from,to}=ref.dataset;
  const bd=document.querySelector(`#board [data-sq="${from}"]`),ba=document.querySelector(`#board [data-sq="${to}"]`);
  if(bd)bd.classList.add('ref-de');if(ba)ba.classList.add('ref-a');
  const svg=document.querySelector('#board svg.flechas');if(!svg)return;
  const c=q=>['abcdefgh'.indexOf(q[0])+.5,8-Number(q[1])+.5],[x1,y1]=c(from),[x2,y2]=c(to);
  const dx=x2-x1,dy=y2-y1,dd=Math.hypot(dx,dy)||1,ux=dx/dd,uy=dy/dd,sx=x1+ux*.22,sy=y1+uy*.22,ex=x2-ux*.36,ey=y2-uy*.36;
  svg.insertAdjacentHTML('beforeend',`<g class="ref-flecha" opacity=".95"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#d97706" stroke-width=".17" stroke-linecap="round"/><polygon points="${x2-ux*.08},${y2-uy*.08} ${ex-uy*.26},${ey+ux*.26} ${ex+uy*.26},${ey-ux*.26}" fill="#d97706"/></g>`);}
-document.addEventListener('mouseover',e=>{const r=e.target.closest&&e.target.closest('.jref');if(r||!e.target.closest||!e.target.closest('#board'))marcarJugadaTexto(r||null);});
-document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.jref'))marcarJugadaTexto(e.target.closest('.jref'));});
-document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('.jref'))marcarJugadaTexto(null);});
-// En pantallas táctiles no hay «pasar el ratón»: tocar la jugada la marca (y tocarla otra vez la quita).
-document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.jref');if(r&&!r.closest('button'))marcarJugadaTexto(r.classList.contains('on')?null:r);});
+const REF='.jref,.sref';
+document.addEventListener('mouseover',e=>{const r=e.target.closest&&e.target.closest(REF);if(r||!e.target.closest||!e.target.closest('#board'))marcarJugadaTexto(r||null);});
+document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest(REF))marcarJugadaTexto(e.target.closest(REF));});
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest(REF))marcarJugadaTexto(null);});
+// En pantallas táctiles no hay «pasar el ratón»: tocar la jugada o la casilla la marca (y tocarla otra vez la quita).
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest(REF);if(r&&!r.closest('button'))marcarJugadaTexto(r.classList.contains('on')?null:r);});
 
 // ---------- Ejemplos junto al campo (solo escriben el texto) ----------
 function sugerencias(){const E=E_(),esp=S.espera,s=san();
