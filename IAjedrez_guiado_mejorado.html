@@ -147,7 +147,7 @@
 .ia-body .pensando{color:var(--muted);font-style:italic}
 details.mas{margin-top:6px;font-size:13px;color:#45566e}details.mas summary{cursor:pointer;color:var(--blue);font-size:12px;font-weight:600}details.mas[open] summary{margin-bottom:6px}
 /* Hilos por jugada */
-.hilos{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 14px;border-bottom:1px solid #e9edf3;font-size:12px}.hilos:empty{display:none}.hilos>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.hilos button{border:1px solid #d6e0ed;background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;color:#3b4a60}.hilos button:hover{background:#f1f6ff}.hilos button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;box-shadow:inset 0 0 0 1px #82b1ff}.hilos button{flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:2px 6px}.hilos .pz-color{width:8px;height:8px;border-width:1.2px}.hilos .h-err.riv{color:#8b98a7}.hilos button small{color:var(--muted)}.hilos .h-dots,.hilos .h-err{display:inline-block;min-width:30px;text-align:center}.hilos .h-dots{letter-spacing:1px;color:#c3cdd9;font-size:9px}.hilos .h-dots b{color:var(--teal)}.hilos .h-err{color:var(--red);font-size:10px}.hilos .h-riv{font-size:10px;font-weight:750;color:#55606e;background:#f1f3f6;border-radius:5px;padding:0 5px}.hilos button.on .h-riv{background:#fff}.hilos .h-otras{margin-left:8px;padding-left:10px;border-left:1px solid #dfe5ed}
+.hilos{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 14px;border-bottom:1px solid #e9edf3;font-size:12px}.hilos:empty{display:none}.hilos>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.hilos button{border:1px solid #d6e0ed;background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;color:#3b4a60}.hilos button:hover{background:#f1f6ff}.hilos button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;box-shadow:inset 0 0 0 1px #82b1ff}.hilos button{flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:2px 6px}.hilos .pz-color{width:8px;height:8px;border-width:1.2px}.hilos .h-err.riv{color:#8b98a7}.hilos button small{color:var(--muted)}.hilos .h-dots,.hilos .h-err{display:inline-block;min-width:30px;text-align:center}.hilos .h-dots{letter-spacing:1px;color:#c3cdd9;font-size:9px}.hilos .h-dots b{color:var(--teal)}.hilos .h-err{color:var(--red);font-size:10px}.hilos .h-riv{font-size:10px;font-weight:750;color:#55606e;background:#f1f3f6;border-radius:5px;padding:0 5px}.hilos button.on .h-riv{background:#fff}.hilos .h-ok{display:inline-block;min-width:30px;text-align:center;color:var(--teal);font-weight:800;font-size:12px}.hilos button.ok{border-color:#9fd8cc;background:#f2fbf8}.hilos .h-otras{margin-left:8px;padding-left:10px;border-left:1px solid #dfe5ed}
 .hilo-vacio{align-self:center;text-align:center;color:#7b8ba0;font-size:13px;margin:auto 0;max-width:360px;line-height:1.5}
 @media(max-width:1020px){.board-panel .tab-zona{flex:none;container-type:inline-size;height:auto}.board-panel .tab-zona>*{--tb:100cqw}.board-panel .nav-b{width:130px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#tablero,.board-panel .evb i{transition:none}}
@@ -202,7 +202,7 @@ details.mas{margin-top:6px;font-size:13px;color:#45566e}details.mas summary{curs
     <nav class="hilos" id="hilos" aria-label="Errores e hilos por jugada"></nav>
     <div class="chat-hilo" id="hilo" aria-live="polite"></div>
     <form class="composer" id="ask-form">
-      <div class="composer-top"><div class="sugs" id="sugs" aria-label="Ejemplos: tocar uno lo escribe en el campo"></div><span class="espera" id="espera" hidden>La IA espera tu respuesta</span></div>
+      <div class="composer-top"><div class="sugs" id="sugs" aria-label="Respuestas rápidas"></div><span class="espera" id="espera" hidden>La IA espera tu respuesta</span></div>
       <div class="compose-controls"><textarea id="question" class="question" rows="2" maxlength="300" placeholder="Escribe con tus palabras…" aria-label="Tu mensaje"></textarea><button class="send" type="submit">Enviar ↗</button></div>
     </form>
   </section>
@@ -794,9 +794,10 @@ function renderChat(){const h=$('hilo'),l=S.msgs.map((m,k)=>[m,k]).filter(([m])=
 function renderHilos(){const c={};S.msgs.forEach(m=>{if(m.who!=='sis'&&m.idx!=null)c[m.idx]=(c[m.idx]||0)+1;});
  const otras=Object.keys(c).map(Number).filter(i=>!ERR[i]).sort((a,b)=>a-b);
  const ficha=i=>{const E=ERR[i],n=c[i]||0;
-  const tit=(E?`${E.propio?'Tu error grave':'Error del rival'}`:'Jugada sin error')+` · ${n?n+' mensaje'+(n>1?'s':''):'sin conversación todavía'}`;
-  const det=E?(E.propio?(S.hecho[i]?`<span class="h-dots">${dots(i)}</span>`:'<span class="h-err" aria-hidden="true">✖</span>'):'<span class="h-err riv" aria-hidden="true">✖</span>'):`<small>${n}</small>`;
-  return `<button type="button" class="${i===S.idx?'on':''}" data-hilo="${i}" title="${esc(tit)}" ${i===S.idx?'aria-current="true"':''}><i class="pz-color ${i%2?'b':'w'}" aria-label="${i%2?'negras':'blancas'}"></i>${esc(nombreError(i))}${det}</button>`;};
+  const tit=(E?`${E.propio?'Tu error grave':'Error del rival'}`:'Jugada sin error')+(E&&SECS.every(x=>S.hecho[i]&&S.hecho[i][x])?' · completo':'')+` · ${n?n+' mensaje'+(n>1?'s':''):'sin conversación todavía'}`;
+  const ok=E&&SECS.every(x=>S.hecho[i]&&S.hecho[i][x]);
+  const det=ok?'<span class="h-ok" aria-label="completo">✓</span>':E?(E.propio?(S.hecho[i]?`<span class="h-dots">${dots(i)}</span>`:'<span class="h-err" aria-hidden="true">✖</span>'):'<span class="h-err riv" aria-hidden="true">✖</span>'):`<small>${n}</small>`;
+  return `<button type="button" class="${i===S.idx?'on':''}${ok?' ok':''}" data-hilo="${i}" title="${esc(tit)}" ${i===S.idx?'aria-current="true"':''}><i class="pz-color ${i%2?'b':'w'}" aria-label="${i%2?'negras':'blancas'}"></i>${esc(nombreError(i))}${det}</button>`;};
  $('hilos').innerHTML=`<b>Errores</b>`+ERRS.map(ficha).join('')+(otras.length?`<b class="h-otras">Otras</b>`+otras.map(ficha).join(''):'');
  const on=$('hilos').querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});}
 function ia(r,q){S.msgs.push({who:'ia',q,...r,idx:S.idx});}
@@ -1098,15 +1099,13 @@ function sugerencias(){const E=E_(),esp=S.espera,s=san();
   if(esp.tipo==='eleccion')return ['No estoy seguro'];
   if(esp.tipo==='prediccion')return ['No sé'];
   if(esp.tipo==='aprovechar')return ['Dame una pista','No sé'];}
- return [];
- if(!E)return [`¿Qué pasó con ${s}?`,'¿Cuáles fueron mis errores?','¿Qué pasó con 15. Db3?'];
+ if(!E)return ['¿Qué pasó?','¿Cómo sigue?'];
  const h=S.hecho[S.idx]||{},out=[];
- if(!h.que)out.push(`¿Qué pasó con ${s}?`);
+ if(!h.que)out.push('¿Qué pasó?');
  if(!h.mejor)out.push(E.propio?'¿Qué debí jugar?':'¿Qué debió jugar el rival?');
- if(!h.comparar)out.push(`Compara ${s.replace(/^\d+\.(\.\.)?\s*/,'')} con ${E.alts[E.mejorKey].san.replace(/^\d+\.(\.\.)?\s*/,'')}`);
+ if(!h.comparar)out.push('Compárala con otra jugada');
  if(!h.sigue)out.push('¿Cómo sigue?');
- if(out.length<2)out.push('¿Cuál fue mi peor error?');
- return out.slice(0,3);}
+ return out;}
 
 // ---------- Render ----------
 function render(){
@@ -1120,7 +1119,7 @@ function render(){
 // ---------- Eventos ----------
 $('ask-form').addEventListener('submit',e=>{e.preventDefault();const f=$('question'),t=f.value;f.value='';enviar(t);f.focus();});
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ask-form').requestSubmit();}});
-$('sugs').addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;const f=$('question');f.value=b.dataset.sug;f.focus();});
+$('sugs').addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;enviar(b.dataset.sug);$('question').focus();});
 function elegirJugada(i){irA(i,true);render();}
 $('tree').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.index!==undefined)elegirJugada(+b.dataset.index);
