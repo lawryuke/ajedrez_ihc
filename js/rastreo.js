@@ -20,14 +20,17 @@ const SIMPLEHEAT = 'https://cdn.jsdelivr.net/npm/simpleheat@1.0.0/simpleheat.js'
 const CAPTURA = 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js';
 // La versión fácil (IAjedrez_facil.html) guarda sus sesiones aparte: así sus mapas y promedios no se mezclan con los de la original.
 const FACIL = /facil/.test(location.pathname);
-const CLAVE = 'iaj-rastreo-sesiones-v2' + (FACIL ? '-facil' : '');
+// Una interfaz puede traer su propia configuración (IAJ.rastreoCfg): áreas, tareas, panel y dónde guarda las sesiones.
+// Así la v3 (IAjedrez_v3.html) se mide con sus propias áreas sin mezclar sus datos con las versiones anteriores.
+const CFG = (window.IAJ && window.IAJ.rastreoCfg) || null;
+const CLAVE = CFG ? CFG.clave : 'iaj-rastreo-sesiones-v2' + (FACIL ? '-facil' : '');
 const HZ = 30;                                     // muestras por segundo
 const TRAMO = 5000;                                // ms de cada tramo en la evolución temporal de una tarea
 const IDT = MODO === 'raton' ? {disp: 50, min: 120} : {disp: 120, min: 150};   // dispersión (px) y duración mínima (ms)
 
 // Áreas de interés. Se aceptan selectores de las dos versiones de la interfaz (v3 y v4); las que no existan se omiten.
 // El orden importa: una mirada se asigna a la primera AOI (la más específica) que la contiene.
-const AOIS = [
+const AOIS = CFG ? [{id: 'consigna', nombre: 'Texto de la tarea', sel: ['#rastreo-ui .rz-barra']}, ...CFG.aois] : [
   {id: 'consigna',    nombre: 'Texto de la tarea',    sel: ['#rastreo-ui .rz-barra']},   // no es parte de IAjedrez: no entra en los mapas
   {id: 'pasos',       nombre: 'Pestañas / pasos',     sel: ['#view-tabs', '.pasos', ...(FACIL ? ['.rev-pie'] : [])]},   // en la versión fácil, .rev-pie es el botón «Siguiente»
   {id: 'explicacion', nombre: 'Explicación',          sel: ['.rev', '#revision .paso', '#revision .bienv']},
@@ -57,7 +60,7 @@ const NOMBRE_AOI = Object.fromEntries(AOIS.map(a => [a.id, a.nombre]));
 // posición anterior, llegando con ‹ o con la lista.
 const esMio = i => i >= 0 && IAJ.app.errores().includes(i);
 const enLugar = e => R.error !== null && (e.jugada === R.error || e.jugada === R.error - 1);
-const TAREAS = [
+const TAREAS = CFG ? CFG.tareas : [
   {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Elige un error tuyo. ¿Por qué estuvo mal?',
     esperado: {segundos: 60, camino: ['errores', 'explicacion', 'tablero']},
     sub: [{n: '1.1', txt: 'Elegir el error', hasta: e => esMio(e.jugada) && (e.tocado || e.paso !== 'que' || e.probando)},
@@ -119,8 +122,8 @@ const borrarDe = async pref => { for(const k of await claves(pref)) await enDB('
 // ---------- Pantallas que vio la persona ----------
 // Cada pestaña, jugada o desplazamiento del panel es una pantalla distinta. Durante la tarea solo se copia el HTML
 // (unos 3 ms); la imagen se hace al terminar la sesión, porque tarda más de un segundo y congelaría la prueba.
-const PANEL = '#revision';
-const DESPLAZABLES = [PANEL, '#lista'];
+const PANEL = CFG ? CFG.panel : '#revision';
+const DESPLAZABLES = CFG ? CFG.desplazables : [PANEL, '#lista'];
 function copiarPantalla(){
   const b = document.body.cloneNode(true);
   b.querySelectorAll('script, dialog, style, #rastreo-ui, #rz-video, [id^="webgazer"]').forEach(x => x.remove());
@@ -139,7 +142,7 @@ function verPantalla(){
 async function hacerImagen(copia, w, h){
   const f = document.createElement('iframe');
   f.style.cssText = `position:fixed;left:-99999px;top:0;border:0;width:${w}px;height:${h}px`;
-  const css = [...document.querySelectorAll('head link[rel=stylesheet]')].map(x => x.outerHTML).join('');
+  const css = [...document.querySelectorAll('head link[rel=stylesheet], head style')].map(x => x.outerHTML).join('');   // la v3 tiene sus estilos dentro del HTML
   f.srcdoc = `<!doctype html><html lang="es"><head><base href="${location.origin + location.pathname}">${css}</head><body>${copia.html}</body></html>`;
   try{
     await new Promise(ok => { f.onload = ok; document.body.appendChild(f); });
@@ -636,8 +639,8 @@ function crearSesion(){
 // Cada tarea empieza igual para todos: análisis terminado y la app en su estado inicial. La 1 abre el primer error
 // de la persona; la 2 y la 3, el error que eligió en la 1.
 function empezarEnError(){
-  IAJ.app.reiniciar();
-  if(R.tarea > 0 && R.error !== null) IAJ.app.ir(R.error);
+  IAJ.app.reiniciar(R.tarea);
+  if(R.tarea > 0 && R.error !== null) IAJ.app.ir(R.error, R.tarea);
 }
 function siguienteTarea(){
   R.tarea++;
@@ -650,7 +653,7 @@ function siguienteTarea(){
   const listo = () => { if(!b.isConnected) return;
     if(!IAJ.app.listo()){ setTimeout(listo, 300); return; }
     if(!IAJ.app.errores().length){ b.textContent = 'Esta partida no tiene errores tuyos: juega otra'; return; }
-    if(R.tarea > 0 && R.error !== null) IAJ.app.ir(R.error);
+    if(R.tarea > 0 && R.error !== null) IAJ.app.ir(R.error, R.tarea);
     b.disabled = false; b.textContent = 'Empezar'; };
   listo();
 }

@@ -12,6 +12,17 @@
    las respuestas del rival, el mapa de ideas y las preguntas sobre las piezas se calculan con el motor y el tablero. */
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .top{flex:none}
+.importar{display:flex;align-items:center;gap:8px;margin-left:28px;flex:1;max-width:560px}
+.importar label{font-size:13px;font-weight:600;white-space:nowrap}
+.importar input{flex:1;min-width:0;font:inherit;font-size:14px;padding:8px 12px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff1a;color:#fff}
+.importar input::placeholder{color:#ffffffb0}
+.importar input:focus{outline:2px solid #93c5fd;background:#ffffff26}
+.importar button{font:inherit;font-size:14px;font-weight:600;padding:8px 14px;border-radius:10px;border:0;background:#fff;color:#1e3a8a;cursor:pointer}
+.importar button:hover{background:#dbeafe}
+.importar input.mal{border-color:#f87171;outline:2px solid #f87171}
+.importar.resalta{border-radius:14px;animation:resalta 1.1s ease-in-out 3}
+@keyframes resalta{0%,100%{box-shadow:0 0 0 0 #fbbf2400}50%{box-shadow:0 0 0 6px #fbbf24}}
+.pasos{margin:6px 0 0 18px;padding:0}.pasos li{margin:2px 0}
 .estado{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;background:#ffffff14;border:1px solid #ffffff2e;border-radius:999px;padding:6px 12px}
 .estado i{width:9px;height:9px;border-radius:50%;background:#34d399}
 .estado.ocupado i{background:#fbbf24;animation:lat 1s infinite}
@@ -56,12 +67,21 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .mapa-pie{margin:8px 0 0;font-size:12px;color:var(--muted)}
 /* Centro: tablero */
 .centro{display:flex;flex-direction:column;gap:8px;min-height:0}
-.momento{background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:10px 14px;font-size:14px;display:flex;align-items:center;gap:10px;min-height:46px}
-.momento b{font-size:15px}
+.v3jugs{background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;font-size:15px}
+.v3jug{display:flex;align-items:center;gap:8px;min-width:0}
+.v3jug b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3jug small{color:var(--muted);font-size:13px}
+.v3jug .v3jp{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none}
+.v3jug.w .v3jp{background:#fff;color:#1e293b;border:1.5px solid #aebccd}
+.v3jug.b .v3jp{background:#1e293b;color:#fff;border:1.5px solid #1e293b}
 .zona{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
 #tab{width:100%;height:100%;display:grid;place-items:center}
 #tab .tablero{position:relative;left:auto;top:auto;width:min(100cqw,100cqh);height:auto}
 .pie-tab{min-height:38px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.v3menu{position:absolute;z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border-radius:12px;box-shadow:0 8px 24px #0f172a40;border:1px solid #dbe3ee;width:max-content}
+.v3menu b{font-size:13px;color:var(--ink2);padding:0 4px}
+.v3menu button{font:inherit;font-size:14px;font-weight:600;text-align:left;min-height:40px;padding:8px 14px;border-radius:9px;border:1px solid #c9d6ea;background:#f5f8ff;color:#1e3a8a;cursor:pointer}
+.v3menu button:hover{background:#dbeafe;border-color:#93b4ea}
 .cmds{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
 .cmds b{color:var(--ink2)}
 #tab .coord{display:none}   /* sin letras ni números: el usuario no piensa en casillas */
@@ -98,18 +118,18 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 <body>
 <header class="top">
   <div class="marca"><div class="logo" aria-hidden="true">♞&#xFE0E;</div><div><b>IAjedrez</b><small>Te acompaña a entender tu partida</small></div></div>
+  <form class="importar" id="importar"><label for="partida-in">Tu partida</label><input id="partida-in" autocomplete="off" placeholder="Pega el link de Lichess o el texto de tu partida" aria-label="Link de Lichess o texto de tu partida"><button type="submit">Revisar</button></form>
   <div class="estado" id="estado" role="status"><i></i><span>Preparando…</span></div>
 </header>
 
 <main class="v3">
   <section class="v3col" aria-label="Tu partida">
-    <div class="v3card"><h2>Tu partida en momentos</h2><div class="hitos" id="hitos"></div>
-      <button class="escala" id="otra" type="button">Revisar otra partida</button></div>
+    <div class="v3card"><h2>Tu partida en momentos</h2><div class="hitos" id="hitos"></div></div>
     <div class="v3card mapa" id="mapa-card" hidden><div class="mapa-cab"><h2>Mapa de tus ideas</h2><button class="mini" id="deshacer" type="button" hidden>↶ Deshacer</button></div><div id="mapa"></div></div>
   </section>
 
   <section class="centro" aria-label="Tablero">
-    <div class="momento" id="momento"></div>
+    <div class="v3jugs" id="jugadores" aria-label="Jugadores"></div>
     <div class="zona"><div id="tab"></div></div>
     <div class="pie-tab" id="pie-tab"></div>
   </section>
@@ -117,7 +137,7 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
   <section class="v3col" aria-label="IAjedrez te acompaña">
     <div class="v3card conv"><h2>IAjedrez te acompaña</h2>
       <div class="msgs" id="msgs" aria-live="polite"></div>
-      <form class="entrada" id="entrada"><input id="txt" autocomplete="off" placeholder="Escribe con tus palabras o pega el link de tu partida…" aria-label="Escribe con tus palabras"><button type="submit">Enviar</button></form>
+      <form class="entrada" id="entrada"><input id="txt" autocomplete="off" placeholder="Escribe con tus palabras…" aria-label="Escribe con tus palabras"><button type="submit">Enviar</button></form>
     </div>
   </section>
 </main>
@@ -311,7 +331,7 @@ function generarHitos(){
     const enroco = mias.some(x => enroque(x.j));
     H.unshift({i: mias[mias.length - 1].i, tipo: 'bien', clase: 'bien', caida: 0,
       txt: H.length ? 'Empezaste bien' : 'Jugaste bien toda la partida',
-      sub: enroco ? 'Sacaste tus piezas y pusiste tu rey a salvo' : 'Ninguna de tus jugadas perdió ventaja'});
+      sub: enroco ? 'Sacaste tus piezas y pusiste tu rey a salvo' : H.length ? `Tus primeras ${mias.length} jugadas no perdieron ventaja` : 'Ninguna de tus jugadas perdió ventaja'});
   }
   return H;
 }
@@ -345,28 +365,44 @@ function dibujar(){
 // Barra de preguntas reutilizables (DirectGPT): aparece al tocar una pieza.
 function pintarPie(){
   const pie = $('pie-tab');
+  pintarMenu();
   if(S.fase === 'pensar'){ pie.textContent = S.piePensar; return; }
   if(S.fase === 'adivinar'){ pie.textContent = 'Toca la pieza del rival que crees que se moverá'; return; }
   if(S.fase === 'adivinarMejor'){ pie.textContent = `Toca la pieza que moverías tú en lugar de tu ${piezaH()}`; return; }
-  if(S.pieza){
+  if(S.pieza && new Chess(S.fen).get(S.pieza)){
     const p = new Chess(S.fen).get(S.pieza);
-    if(p){
-      pie.innerHTML = `<div class="cmds"><b>${esc(may(de(p.type, p.color)))}:</b>
-        <button class="chip" data-cmd="hace">¿Qué hace?</button><button class="chip" data-cmd="ataca">¿Quién la ataca?</button><button class="chip" data-cmd="va">¿A dónde puede ir?</button>
-        ${S.fase === 'probar' && p.color === YO ? '<span>· o toca a dónde moverla</span>' : ''}</div>`;
-      return;
-    }
+    pie.textContent = S.sel ? 'Toca a dónde moverla' : '';
+    return;
   }
   pie.textContent = S.fase === 'probar' ? 'Toca una de tus piezas y luego a dónde moverla. Toca cualquier pieza para preguntar por ella.'
     : LISTO ? 'Toca cualquier pieza para preguntar por ella' : '';
 }
+// Fitts: las preguntas aparecen junto a la pieza que tocaste (distancia corta, botones grandes),
+// a su derecha o a su izquierda según dónde haya espacio, sin tapar la columna de la pieza.
+function pintarMenu(){
+  document.querySelectorAll('#tab .v3menu').forEach(m => m.remove());
+  if(!S.pieza || ['pensar', 'adivinar', 'adivinarMejor'].includes(S.fase)) return;
+  if(S.sel) return;   // probando ideas con tu pieza: lo principal es moverla, el menú taparía sus destinos
+  const p = new Chess(S.fen).get(S.pieza), tabl = document.querySelector('#tab .tablero'), cas = document.querySelector(`#tab [data-sq="${S.pieza}"]`);
+  if(!p || !tabl || !cas) return;
+  const m = document.createElement('div'); m.className = 'v3menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<b>${esc(may(de(p.type, p.color)))}</b>
+    <button data-cmd="hace" role="menuitem">¿Qué hace?</button><button data-cmd="ataca" role="menuitem">¿Quién la ataca?</button><button data-cmd="va" role="menuitem">¿A dónde puede ir?</button>`;
+  tabl.appendChild(m);
+  const T = tabl.getBoundingClientRect(), C = cas.getBoundingClientRect();
+  const x = C.left - T.left, y = C.top - T.top, w = m.offsetWidth, h = m.offsetHeight;
+  const izq = x + C.width + 6 + w > T.width;
+  m.style.left = (izq ? Math.max(0, x - w - 6) : x + C.width + 6) + 'px';
+  m.style.top = Math.max(0, Math.min(T.height - h, y + C.height / 2 - h / 2)) + 'px';
+}
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && S.pieza){ limpiarTablero(); dibujar(); } });
+// Sobre el tablero solo va quién es cada quien: el chat ya dice en qué momento estás.
 function pintarMomento(){
-  const h = H();
-  const antesDe = h ? `antes de mover tu ${piezaH()}` : '';
-  $('momento').innerHTML = !LISTO ? '<span>Revisando tu partida…</span>'
-    : S.fase === 'adivinarMejor' || S.fase === 'mejor' ? `<span>Buscando <b>una jugada mejor</b> · ${esc(antesDe)}</span>`
-    : S.fase === 'probar' || S.fase === 'adivinar' ? `<span>Estás <b>probando tus ideas</b> · ${esc(S.actual === S.arbol ? antesDe : 'siguiendo una de tus ideas')}</span>`
-    : h ? `<span class="hpto p-${h.tipo}"></span><span><b>${esc(h.txt)}</b> · ${esc(h.sub)}</span>` : '<span>Así terminó tu partida</span>';
+  if(!J.length){ $('jugadores').innerHTML = ''; return; }
+  const col = c => c === 'w' ? 'Blancas' : 'Negras', pieza = c => c === 'w' ? '♔&#xFE0E;' : '♚&#xFE0E;';
+  const nombre = INFO.rival && INFO.rival !== 'tu rival' ? esc(INFO.rival) : 'Rival';
+  $('jugadores').innerHTML = `<div class="v3jug ${YO}"><span class="v3jp" aria-hidden="true">${pieza(YO)}</span><b>Tú</b><small>· ${col(YO)}</small></div>
+    <div class="v3jug ${RIV()}"><small>${col(RIV())} ·</small><b>${nombre}</b><span class="v3jp" aria-hidden="true">${pieza(RIV())}</span></div>`;
 }
 // Escalabilidad: con muchos momentos, se ven primero los más importantes y el resto queda plegado.
 function pintarHitos(){
@@ -428,6 +464,7 @@ function verHito(k){
 }
 
 // ---------- 0. Cargar y analizar la partida ----------
+let ACTUAL = null;
 async function usarPartida(pgn, {fuente, id = null, color = null}){
   let datos;
   try{ datos = leerPGN(pgn); }catch(e){ decir('ia', esc(e.message), {cls: 'alerta'}); return; }
@@ -437,6 +474,7 @@ async function usarPartida(pgn, {fuente, id = null, color = null}){
   if(!yo){ PEND = {pgn, fuente, id};
     decir('ia', '¿Con qué color jugaste tú?', {chips: [[`Blancas (${h.White || '?'})`, 'color:w'], [`Negras (${h.Black || '?'})`, 'color:b']]}); return; }
   const gen = ++GEN;
+  ACTUAL = {pgn, fuente, id, color: yo};
   $('msgs').innerHTML = '';   // partida nueva: la conversación empieza de cero
   LISTO = false; J = jug; YO = yo; EV = []; HITOS = [];
   INFO = {fuente, id, rival: (yo === 'w' ? h.Black : h.White) || 'tu rival'};
@@ -449,12 +487,11 @@ async function usarPartida(pgn, {fuente, id = null, color = null}){
   const errs = errores(), graves = errs.filter(x => x.h.tipo === 'grave').length;
   const peor = errs.slice().sort((a, b) => b.h.caida - a.h.caida)[0];
   const sugerencia = peor ? [`Cuando moví ${ART[J[peor.h.i].piece]} ${NOM[J[peor.h.i].piece]}`, `di:cuando moví ${ART[J[peor.h.i].piece]} ${NOM[J[peor.h.i].piece]}`] : null;
-  decir('ia', 'A la izquierda están <b>los momentos de tu partida</b>. En el centro, <b>el tablero</b>: toca cualquier pieza para preguntar por ella. Y aquí <b>te acompaño paso a paso</b>.', {et: 'Antes de empezar'});
   decir('ia', (fuente === 'ejemplo' ? 'Hola. Vamos a entender tu partida <b>juntos</b>.' : 'Listo, ya revisé tu partida.')
     + (errs.length ? ` Encontré ${errs.length === 1 ? 'un momento' : errs.length + ' momentos'} donde perdiste ventaja${graves ? ` (${graves} grave${graves > 1 ? 's' : ''})` : ''}.` : ' No encontré errores tuyos: ¡jugaste bien!')
     + '<br>¿Qué momento quieres revisar? Cuéntamelo con tus palabras o toca uno a la izquierda.',
     {chips: [sugerencia, peor ? ['Donde perdí', 'di:donde perdí'] : null].filter(Boolean)});
-  if(fuente === 'ejemplo') decir('ia', 'Es una partida de ejemplo. Para revisar la tuya, <b>pega aquí el link de Lichess</b>.');
+  $('partida-in').classList.remove('mal'); $('partida-in').value = ''; $('partida-in').placeholder = fuente === 'ejemplo' ? 'Pega el link de Lichess o el texto de tu partida' : `${h.White || '?'} vs ${h.Black || '?'} · pega otra para cambiar`;
 }
 const RE_LICHESS = /lichess\.org\/(?:game\/(?:export\/)?)?([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(white|black))?/;
 async function cargarLichess(txt){
@@ -550,7 +587,7 @@ function otroMomento(){
 }
 // 1.2 Pensar: la pregunta sale del análisis de ese momento.
 function confirmar(k){
-  quitarChips(); S.candidatas = new Set(); verHito(k);
+  quitarChips(); S.candidatas = new Set(); S.comparado = false; verHito(k);
   const h = H(), j = J[h.i];
   if(h.tipo === 'bien'){ decir('ia', 'En este tramo jugaste bien: ninguna de tus jugadas perdió ventaja. ¿Revisamos un error?', {chips: chipsErrores()}); return; }
   prepararMejor().catch(() => {});   // el motor busca la mejor jugada mientras el usuario piensa
@@ -645,7 +682,7 @@ function porqueTexto(){
 }
 function porque(){
   quitarChips();
-  decir('ia', esc(porqueTexto()), {cls: 'porque', et: 'Paso 3 · Por qué lo sé', chips: [['¿Qué jugada era mejor?', 'mejor', true], ['¿Qué hizo el rival?', 'rival']]});
+  decir('ia', esc(porqueTexto()), {cls: 'porque', et: 'Paso 3 · Por qué lo sé', chips: [['¿Qué jugada era mejor?', 'mejor', true], ['¿Qué hizo el rival?', 'rival'], ['Probar otra jugada en su lugar', 'probar']]});
 }
 // Por qué le sirvió (o no) al rival su jugada.
 function porqueRival(r){
@@ -762,7 +799,7 @@ function verJugada(cual){
   S.flechas = [{from: j.from, to: j.to, tipo: cual === 'mejor' ? 'mejor' : 'tuya'}]; dibujar();
 }
 function compararMejor(){
-  quitarChips();
+  quitarChips(); S.comparado = true;
   decir('ia', tablaComparar(M2.tuya, {...M2.mejor, nombre: 'La mejor: ' + M2.mejor.nombre}),
     {et: 'Tu jugada contra la mejor', chips: [['Probar otra jugada en su lugar', 'probar', true], ['Terminar este momento', 'cerrar']]});
 }
@@ -911,7 +948,6 @@ function alClic(sq){
   dibujar();
 }
 document.addEventListener('click', e => {
-  if(e.target.closest('#otra')){ decir('ia', 'Pega aquí el link de tu partida de Lichess, por ejemplo <i>lichess.org/AbCdEfGh</i>, o el texto de la partida (PGN) si es de otra página.', {chips: [['Volver a la partida de ejemplo', 'ejemplo']]}); $('txt').focus(); return; }
   if(!LISTO && !e.target.closest('[data-acc^="color"]')) return;
   const h = e.target.closest('[data-hito]'); if(h){ proponer(+h.dataset.hito); return; }
   const c = e.target.closest('[data-cmd]'); if(c){ preguntarPieza(c.dataset.cmd); return; }
@@ -936,11 +972,27 @@ document.addEventListener('click', e => {
     ejemplo: () => { quitarChips(); usarPartida(EJEMPLO, {fuente: 'ejemplo', color: 'w'}); },
     conviene, cerrar}[acc] || (() => {}))();
 });
+// Señala la caja de arriba para que el usuario sepa dónde pegar su partida.
+function mostrarDonde(){
+  const f = $('importar'); f.classList.remove('resalta'); void f.offsetWidth; f.classList.add('resalta');
+  $('partida-in').focus();
+}
+// La partida se carga arriba, en «Tu partida»: link de Lichess o texto PGN.
+const ES_PGN = txt => /(^|[\s\]])1\.\s*[a-hNBRQKO]/.test(txt) && txt.length > 25;
+function importar(txt){
+  txt = txt.trim(); if(!txt) return;
+  if(ES_PGN(txt)){ quitarChips(); usarPartida(txt, {fuente: 'PGN'}); return; }
+  if(RE_LICHESS.test(txt)){ cargarLichess(txt); return; }
+  // el aviso queda en la misma caja de arriba, no en el chat
+  const inp = $('partida-in'); inp.value = ''; inp.placeholder = 'Eso no es una partida: pega un link de Lichess'; inp.classList.add('mal'); inp.focus();
+  setTimeout(() => inp.classList.remove('mal'), 2500);
+}
+$('importar').addEventListener('submit', e => { e.preventDefault(); importar($('partida-in').value); });
 function enviar(txt){
   txt = txt.trim(); if(!txt) return;
-  if(/(^|[\s\]])1\.\s*[a-hNBRQKO]/.test(txt) && txt.length > 25){ decir('tu', 'Pegué el texto de una partida'); quitarChips(); usarPartida(txt, {fuente: 'PGN'}); return; }
+  if(ES_PGN(txt) || RE_LICHESS.test(txt)){
+    $('partida-in').value = txt; mostrarDonde(); importar(txt); return; }
   decir('tu', esc(txt));
-  if(RE_LICHESS.test(txt)){ cargarLichess(txt); return; }
   if(!LISTO){ decir('ia', 'Todavía estoy revisando tu partida. Un momento…'); return; }
   if(S.fase === 'cierre'){ guardarAprendido(txt); return; }
   if(/por ?qu[eé]/i.test(txt) && S.fase === 'explicar'){ porque(); return; }
@@ -951,11 +1003,79 @@ function enviar(txt){
 $('entrada').addEventListener('submit', e => { e.preventDefault(); enviar($('txt').value); $('txt').value = ''; });
 
 window.IAJv3 = {estado: () => ({S, J, HITOS, EV, YO, LISTO})};   // solo para las pruebas automáticas
+
+// ---------- Seguimiento de la mirada (js/rastreo.js, solo con ?rastreo) ----------
+// Áreas de la v3, sus 3 tareas con las subtareas del análisis y lo que rastreo.js necesita saber de la app.
+const FASE = {inicio: 'Inicio', pensar: 'Pensar', explicar: 'Qué pasó y por qué', adivinarMejor: 'La mejor jugada', mejor: 'La mejor jugada',
+  probar: 'Probando ideas', adivinar: 'Probando ideas', cierre: 'Lo que aprendiste'};
+const ideas = n => !n ? 0 : n.hijos.reduce((s, h, k) => s + (n === S.arbol && k === 0 ? 0 : 1) + ideas(h), 0);   // sin contar «Lo que jugaste»
+window.IAJ = window.IAJ || {};
+window.IAJ.rastreoCfg = {
+  clave: 'iaj-rastreo-sesiones-v3', panel: '#msgs', desplazables: ['#msgs', '#hitos'],
+  aois: [
+    {id: 'menu',      nombre: 'Menú de la pieza',        sel: ['.v3menu']},
+    {id: 'botones',   nombre: 'Botones del chat',        sel: ['#msgs .chips']},
+    {id: 'chat',      nombre: 'Chat (explicación)',      sel: ['#msgs']},
+    {id: 'entrada',   nombre: 'Caja para escribir',      sel: ['#entrada']},
+    {id: 'momentos',  nombre: 'Momentos de la partida',  sel: ['#hitos']},
+    {id: 'mapa',      nombre: 'Mapa de ideas',           sel: ['#mapa-card']},
+    {id: 'jugadores', nombre: 'Jugadores',               sel: ['#jugadores']},
+    {id: 'tablero',   nombre: 'Tablero',                 sel: ['#tab']},
+    {id: 'pie',       nombre: 'Texto bajo el tablero',   sel: ['#pie-tab']},
+    {id: 'importar',  nombre: 'Caja «Tu partida»',       sel: ['#importar']},
+    {id: 'estado',    nombre: 'Estado del análisis',     sel: ['#estado']}],
+  // segundos: lo que espera el equipo para alguien que la ve por primera vez (los mismos de la evaluación del martes)
+  tareas: [
+    {id: 't1', titulo: 'Tarea 1 · Revisar un error', texto: 'Elige un error tuyo. ¿Por qué estuvo mal?',
+      esperado: {segundos: 60, camino: ['entrada', 'chat', 'tablero']},
+      sub: [{n: '1.1', txt: 'Elegir el error', hasta: e => e.jugada >= 0 && e.fase !== 'inicio'},
+        {n: '1.2', txt: 'Pensar', hasta: e => e.jugada >= 0 && !['inicio', 'pensar'].includes(e.fase)},
+        {n: '1.3', txt: 'Entender por qué'}]},
+    {id: 't2', titulo: 'Tarea 2 · Comparar jugadas', texto: '¿Qué jugada era mejor que la tuya?',
+      esperado: {segundos: 80, camino: ['botones', 'tablero', 'chat']},
+      sub: [{n: '2.1', txt: 'Pedir la mejor', hasta: e => ['adivinarMejor', 'mejor'].includes(e.fase)},
+        {n: '2.2', txt: 'Revisar la mejor', hasta: e => e.fase === 'mejor'},
+        {n: '2.3', txt: 'Verlas en el tablero', hasta: e => e.comparado},
+        {n: '2.4', txt: 'Decidir'}]},
+    {id: 't3', titulo: 'Tarea 3 · Probar una idea', texto: 'Mueve otra pieza en lugar de tu error. ¿Qué hace el rival?',
+      esperado: {segundos: 50, camino: ['botones', 'tablero', 'mapa']},
+      sub: [{n: '3.1', txt: 'Preparar el tablero', hasta: e => e.arbol && ['probar', 'adivinar'].includes(e.fase)},
+        {n: '3.2', txt: 'Mover la pieza', hasta: e => e.ideas > 0 || e.fase === 'adivinar'},
+        {n: '3.3', txt: 'Comprobar qué pasa'}]}]
+};
+window.IAJ.app = {
+  listo: () => LISTO,
+  errores: () => HITOS.filter(h => h.tipo !== 'bien').map(h => h.i),
+  paso: () => { const h = H(); return {jugada: h && h.tipo !== 'bien' ? h.i : -1, fase: S.fase, comparado: !!S.comparado, arbol: !!S.arbol, ideas: ideas(S.arbol)}; },
+  vista(){
+    const h = H();
+    return {clave: [S.fase, S.hito, S.actual ? S.actual.id : '', S.fen.split(' ')[0], $('mapa-card').hidden ? '' : 'mapa'].join('|'),
+      nombre: (FASE[S.fase] || S.fase) + (h ? ' · ' + h.txt : '')};
+  },
+  // Tarea 1: la partida desde cero (si ya está así, no se toca). Tareas 2 y 3: siguen donde quedó la persona.
+  reiniciar(tarea = 0){
+    if(tarea > 0 || !ACTUAL) return;
+    if(S.fase === 'inicio' && S.hito === -1 && !document.querySelector('#msgs .m.tu')) return;
+    usarPartida(ACTUAL.pgn, ACTUAL);
+  },
+  // Si la persona no llegó al punto donde empieza la tarea, se abre su error ya explicado.
+  async ir(i, tarea = 1){
+    const k = HITOS.findIndex(h => h.i === i && h.tipo !== 'bien'); if(k < 0 || !LISTO) return;
+    if(S.hito === k && document.querySelector(`#msgs .chip[data-acc="${tarea >= 2 ? 'probar' : 'mejor'}"]`)) return;
+    confirmar(k); await revelar(false); porque();
+  }
+};
+window.IAJ.partida = {
+  get ejemplo(){ return !ACTUAL || ACTUAL.fuente === 'ejemplo'; }, propia: false,
+  get color(){ return YO; }, get pgn(){ return ACTUAL ? ACTUAL.pgn : ''; }, get url(){ return INFO.id ? 'https://lichess.org/' + INFO.id : ''; }
+};
 // Arranque: ?partida=<link de Lichess> abre esa partida; si no, la de ejemplo.
 reiniciar(); todo();
 const q = new URLSearchParams(location.search).get('partida');
 if(q && RE_LICHESS.test(q)) cargarLichess(q); else usarPartida(EJEMPLO, {fuente: 'ejemplo', color: 'w'});
 })();
 </script>
+<script src="js/mirada.js?v=1217120000"></script>
+<script src="js/rastreo.js?v=1217120000"></script>
 </body>
 </html>
