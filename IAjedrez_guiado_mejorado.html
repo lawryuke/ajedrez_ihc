@@ -780,8 +780,14 @@ function msgHtml(m,k){
  const rep=S.reparar===k?`<div class="reparar"><span>¿Qué querías saber?</span>${SECS.map(s=>`<button type="button" class="mini" data-forzar="${s}" data-k="${k}">${SEC_TXT[s]}</button>`).join('')}<button type="button" class="link" data-reparar="${k}">Cancelar</button></div>`:'';
  return `<div class="msg ia" data-idx="${m.idx??S.idx}"><div class="ia-cab">${m.sec?`<span class="sec sec-${m.sec}">${SEC_TXT[m.sec]||m.sec}</span>`:''}${m.ent?`<span class="ent">${esc(m.ent)}</span>`:''}${m.casillas&&m.casillas.length?`<button type="button" class="ver-foco" data-foco="${k}" title="Volver a marcar estas casillas en el tablero">◉ Ver en el tablero</button>`:''}${m.q!==undefined?`<button type="button" class="link" data-reparar="${k}">No era eso</button>`:''}</div>${rep}<div class="ia-body">${m.html}</div>${m.turno?`<div class="tu-turno"><b>Tu turno</b><span>${m.turno}</span></div>`:''}</div>`;}
 // Un hilo por jugada: solo se ve la conversación de la jugada elegida (los índices de S.msgs se conservan).
+// Al abrir un error, la IA dice dónde estás: qué hiciste y cómo cambió la partida. El porqué lo pregunta el usuario.
+function apertura(i){const E=ERR[i];if(!E)return '';
+ const html=`<p>Aquí ${esc(pasadoJ(i))}${E.propio?'':': el rival se equivocó'}.</p><p class="antes-despues">Antes ${chip(E.antes)} → Después ${chip(E.despues)}</p><p>¿Qué quieres saber de este momento?</p>`;
+ return msgHtml({who:'ia',sec:'',ent:'',html,idx:i},-1);}
 function renderChat(){const h=$('hilo'),l=S.msgs.map((m,k)=>[m,k]).filter(([m])=>m.who!=='sis'&&m.idx===S.idx);
- h.innerHTML=l.length?l.map(([m,k])=>msgHtml(m,k)).join(''):`<p class="hilo-vacio">Todavía no hablamos de este momento.</p>`;
+ const ap=apertura(S.idx),saludo=l.length&&l[0][0].who==='ia'&&l[0][0].q===undefined?1:0;
+ h.innerHTML=ap?l.slice(0,saludo).map(([m,k])=>msgHtml(m,k)).join('')+ap+l.slice(saludo).map(([m,k])=>msgHtml(m,k)).join('')
+  :l.length?l.map(([m,k])=>msgHtml(m,k)).join(''):`<p class="hilo-vacio">Todavía no hablamos de este momento.</p>`;
  renderHilos();}
 // Franja de hilos: los errores siempre (con su avance ●○○○). Las jugadas que no son error solo aparecen, aparte
 // («Otras»), si ya se conversó sobre ellas; mirar una jugada en el árbol no la agrega.
@@ -1135,7 +1141,7 @@ $('modo').addEventListener('click',e=>{if(e.target.closest('#volver')){S.vista=n
 document.addEventListener('keydown',e=>{if(e.target.closest('textarea'))return;if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='ArrowRight')$('next').click();else if(e.key==='Escape'&&S.vista)$('volver').click();});
 $('reset').addEventListener('click',inicio);
 function inicio(){S=estadoInicial();
- ia({sec:'',ent:'',html:`<p>Revisé tu partida: jugaste con <b>blancas</b> y cometiste <b>5 errores graves</b>; el rival, 1. ¿Qué momento quieres revisar?</p>`});
+ ia({sec:'',ent:'',html:`<p>Revisé tu partida: jugaste con <b>blancas</b> y cometiste <b>5 errores graves</b>; el rival, 1.</p>`});
  render();}
 inicio();
 </script>
