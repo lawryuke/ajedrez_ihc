@@ -45,7 +45,7 @@
 .panel{min-width:0;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
 .panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px 12px;border-bottom:1px solid #e9edf3}.panel-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:740;margin:0;letter-spacing:-.01em}.subtle{color:var(--muted);font-size:12px}.icon-dot{font-size:17px;color:var(--blue)}
 /* Árbol */
-.tree-panel{display:flex;flex-direction:column}.tree-scroll{overflow:auto;padding:12px 10px 14px;flex:1;min-height:0}.tree-list{position:relative;margin-left:10px;padding-left:13px;border-left:2px solid #d4dee9}.tree-entry{position:relative;margin:0 0 4px}.tree-entry::before{content:"";position:absolute;left:-19px;top:13px;width:10px;height:10px;border:2px solid #a3b0c1;background:white;border-radius:50%;z-index:1}.tree-entry.selected::before{border:3px solid var(--blue);background:var(--blue-soft);box-shadow:0 0 0 3px #dfebff}.tree-move{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;min-height:32px;width:100%;background:transparent;color:#3b4a5d;border:1px solid transparent;border-radius:9px;padding:5px 7px;font-size:13px;font-weight:600}.tree-move:hover{background:#f2f6fc}.tree-entry.selected>.tree-move{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;box-shadow:inset 3px 0 var(--blue)}.tree-move.muted{color:#8b98a7}.flag{font-size:11px;font-weight:750;color:var(--amber)}.flag.severe{color:var(--red)}.flag.riv{color:#8b98a7}.branch-wrap{margin:5px 0 8px 9px;border-left:2px solid #b7cef4;padding-left:10px}.branch-label{font-size:10px;color:#718096;text-transform:uppercase;letter-spacing:.09em;font-weight:730;margin:2px 0 5px}.branch-wrap .tree-entry::before{left:-17px;width:8px;height:8px;top:11px}.branch-wrap .tree-move{font-size:12px;min-height:28px}.tree-footer{border-top:1px solid #edf0f5;padding:10px 13px;color:#758397;font-size:11px;line-height:1.5}
+.tree-panel{display:flex;flex-direction:column}.tree-scroll{overflow:auto;padding:12px 10px 14px;flex:1;min-height:0}.tree-list{position:relative;margin-left:10px;padding-left:13px;border-left:2px solid #d4dee9}.tree-entry{position:relative;margin:0 0 4px}.tree-entry::before{content:"";position:absolute;left:-19px;top:13px;width:10px;height:10px;border:2px solid #a3b0c1;background:white;border-radius:50%;z-index:1}.tree-entry.selected::before{border:3px solid var(--blue);background:var(--blue-soft);box-shadow:0 0 0 3px #dfebff}.tree-move{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;min-height:32px;width:100%;background:transparent;color:#3b4a5d;border:1px solid transparent;border-radius:9px;padding:5px 7px;font-size:13px;font-weight:600}.tree-move:hover{background:#f2f6fc}.tree-entry.selected>.tree-move{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;box-shadow:inset 3px 0 var(--blue)}.tree-move.muted{color:#8b98a7}.flag{font-size:11px;font-weight:750;color:var(--amber)}.flag.severe{color:var(--red)}.flag.riv{color:#8b98a7}.branch-wrap{margin:5px 0 8px 9px;border-left:2px solid #b7cef4;padding-left:10px}.branch-label{font-size:10px;color:#718096;text-transform:uppercase;letter-spacing:.09em;font-weight:730;margin:2px 0 5px}.branch-wrap .tree-entry::before{left:-17px;width:8px;height:8px;top:11px}.branch-wrap .tree-move{font-size:12px;min-height:28px}.tree-footer{border-bottom:1px solid #edf0f5;padding:10px 13px;color:#758397;font-size:11px;line-height:1.5}
 /* Tablero: igual al de IAjedrez_facil.html (marco con coordenadas fuera, piezas Staunty, jugadores arriba,
    barra de evaluación, marco del color del modo). Estilos copiados de css/iajedrez.css y css/iajedrez-facil.css,
    acotados a .board-panel para que no choquen con los del chat. */
@@ -108,7 +108,7 @@
 .board-panel .nav-b span{font-size:20px;line-height:1}
 .board-panel .nav-b:hover:not(:disabled){background:var(--blue);color:#fff}
 .board-panel .nav-b:disabled{background:#eef1f5;border-color:var(--line2);color:#9aa6b6}
-.board-panel .nav-txt{min-width:110px;text-align:center;display:flex;flex-direction:column;line-height:1.25}.board-panel .nav-txt b{font-size:15px}.board-panel .nav-txt small{font-size:12px;color:var(--muted)}
+.board-panel .nav-txt{min-width:110px;max-width:190px;text-align:center;display:flex;flex-direction:column;line-height:1.25}.board-panel .nav-txt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.board-panel .nav-txt small{font-size:12px;color:var(--muted)}
 .board-panel .leyenda{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;min-height:20px;font-size:12.5px;color:var(--ink2);padding:0 12px}
 .board-panel .ley{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.board-panel .ley svg{width:28px;height:8px}
 .board-panel .sample-tag{color:#72819a;font-size:10px;text-align:center;padding:2px 12px 10px}
@@ -118,6 +118,7 @@
 .msg.yo .jref{text-decoration-color:#fcd38d}.msg.yo .jref:hover,.msg.yo .jref.on{background:#ffffff33}
 .board-panel .casilla.ref-de{background-image:linear-gradient(#f59e0b55,#f59e0b55)}.board-panel .casilla.ref-a{background-image:linear-gradient(#f59e0b99,#f59e0b99)}
 /* Casillas y piezas nombradas en el texto («caballo de a5», «en a4», «d5–c4–b3»): punteado verde azulado; en el tablero, la casilla se enmarca. */
+.ia-body .jref,.ia-body .sref,#acuerdo .jref,#acuerdo .sref{font-weight:inherit}
 .sref{text-decoration:underline dotted 2px #0d9488;text-underline-offset:3px;border-radius:4px;cursor:pointer;padding:0 1px}
 .sref:hover,.sref.on,.sref:focus-visible{background:#ccf1ec;text-decoration-style:solid;outline:none}
 .msg.yo .sref{text-decoration-color:#99f6e4}.msg.yo .sref:hover,.msg.yo .sref.on{background:#ffffff33}
@@ -133,7 +134,7 @@
 .mv.vacia{cursor:default}.mv.vacia:hover{background:transparent}
 .mv-salto{grid-column:1/-1;border:0;border-bottom:1px solid #eef1f5;background:#f8fafc;color:#7b8ba0;font-size:12px;padding:6px;text-align:center}.mv-salto:hover{background:#eef4fb;color:#315d99}
 .mv-rama{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;padding:3px 6px 5px 6px;border-bottom:1px solid #eef1f5}
-.mv-rama button{display:inline-flex;align-items:baseline;gap:4px;border:1px solid #d6e0ed;background:#fff;border-radius:12px;padding:1px 8px;font-size:12px;font-weight:600;color:#3b4a60;white-space:nowrap}.mv-rama button:hover{background:#f1f6ff;border-color:#a4c5f5}.mv-rama button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9}
+.mv-rama button{display:inline-flex;align-items:baseline;gap:4px;border:1px solid #d6e0ed;background:#fff;border-radius:12px;padding:1px 8px;font-size:12px;font-weight:600;color:#3b4a60;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.mv-rama button:hover{background:#f1f6ff;border-color:#a4c5f5}.mv-rama button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9}
 .mv-rama .r-ic{color:#8aa6cf;font-size:11px}.mv-rama .r-ev{font-size:11px;font-weight:700}.r-ev.gana,.r-ev.mejor{color:#11684d}.r-ev.pareja{color:#6b7a8c}.r-ev.peor{color:#9a5d0c}.r-ev.pierde{color:#a13b38}
 /* Casillas que la IA marca sola con su respuesta (foco). */
 .board-panel .casilla.foco{background-image:linear-gradient(#14b8a64d,#14b8a64d);box-shadow:inset 0 0 0 4px #0d9488;animation:foco 1.2s ease-out 1}
@@ -146,7 +147,7 @@
 .ia-body .pensando{color:var(--muted);font-style:italic}
 details.mas{margin-top:6px;font-size:13px;color:#45566e}details.mas summary{cursor:pointer;color:var(--blue);font-size:12px;font-weight:600}details.mas[open] summary{margin-bottom:6px}
 /* Hilos por jugada */
-.hilos{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 14px;border-bottom:1px solid #e9edf3;font-size:12px}.hilos:empty{display:none}.hilos>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.hilos button{border:1px solid #d6e0ed;background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;color:#3b4a60}.hilos button:hover{background:#f1f6ff}.hilos button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;font-weight:700}.hilos button{flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:2px 6px}.hilos .pz-color{width:8px;height:8px;border-width:1.2px}.hilos .h-err.riv{color:#8b98a7}.hilos button small{color:var(--muted)}.hilos .h-dots{letter-spacing:1px;color:#c3cdd9;font-size:9px}.hilos .h-dots b{color:var(--teal)}.hilos .h-err{color:var(--red);font-size:10px}.hilos .h-riv{font-size:10px;font-weight:750;color:#55606e;background:#f1f3f6;border-radius:5px;padding:0 5px}.hilos button.on .h-riv{background:#fff}.hilos .h-otras{margin-left:8px;padding-left:10px;border-left:1px solid #dfe5ed}
+.hilos{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 14px;border-bottom:1px solid #e9edf3;font-size:12px}.hilos:empty{display:none}.hilos>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.hilos button{border:1px solid #d6e0ed;background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;color:#3b4a60}.hilos button:hover{background:#f1f6ff}.hilos button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;box-shadow:inset 0 0 0 1px #82b1ff}.hilos button{flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:2px 6px}.hilos .pz-color{width:8px;height:8px;border-width:1.2px}.hilos .h-err.riv{color:#8b98a7}.hilos button small{color:var(--muted)}.hilos .h-dots,.hilos .h-err{display:inline-block;min-width:30px;text-align:center}.hilos .h-dots{letter-spacing:1px;color:#c3cdd9;font-size:9px}.hilos .h-dots b{color:var(--teal)}.hilos .h-err{color:var(--red);font-size:10px}.hilos .h-riv{font-size:10px;font-weight:750;color:#55606e;background:#f1f3f6;border-radius:5px;padding:0 5px}.hilos button.on .h-riv{background:#fff}.hilos .h-otras{margin-left:8px;padding-left:10px;border-left:1px solid #dfe5ed}
 .hilo-vacio{align-self:center;text-align:center;color:#7b8ba0;font-size:13px;margin:auto 0;max-width:360px;line-height:1.5}
 @media(max-width:1020px){.board-panel .tab-zona{flex:none;container-type:inline-size;height:auto}.board-panel .tab-zona>*{--tb:100cqw}.board-panel .nav-b{width:130px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#tablero,.board-panel .evb i{transition:none}}
@@ -216,8 +217,8 @@ details.mas{margin-top:6px;font-size:13px;color:#45566e}details.mas summary{curs
   </section>
   <section class="panel tree-panel" aria-label="Árbol de jugadas">
     <div class="panel-header"><h2 class="panel-title"><span class="icon-dot" aria-hidden="true">⑂</span> Jugadas</h2></div>
-    <div class="tree-scroll"><nav aria-label="Seleccionar jugada" class="mv-tabla" id="tree"></nav></div>
     <div class="tree-footer"><span class="flag severe">✖</span> tu error · <span class="flag riv">✖</span> error del rival · ⑂ ideas que probaste en el chat</div>
+    <div class="tree-scroll"><nav aria-label="Seleccionar jugada" class="mv-tabla" id="tree"></nav></div>
   </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
@@ -608,6 +609,7 @@ function mapFromFEN(fen){const map={};let rank=8;for(const row of fen.split('/')
 function apply(map,m){const piece=map[m.from];if(!piece)return;delete map[m.from];map[m.to]=piece;if(m.san.includes('O-O')){const white=piece==='K',from=white?'h1':'h8',to=white?'f1':'f8';map[to]=map[from];delete map[from];}}
 function posicion(base,extra){const map=mapFromFEN(initialFEN);for(let i=0;i<=base;i++)apply(map,moves[i]);for(const m of extra)apply(map,m);return map;}
 // ---------- Jugadas en palabras (sin notación) ----------
+const GL={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 const NP={k:'rey',q:'dama',r:'torre',b:'alfil',n:'caballo',p:'peón'},FEM=t=>t==='q'||t==='r';
 const may=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 function hacia(m,blanca){const dy=(+m.to[1]-+m.from[1])*(blanca?1:-1),dx='abcdefgh'.indexOf(m.to[0])-'abcdefgh'.indexOf(m.from[0]);
@@ -620,14 +622,19 @@ function dirCorta(m,blanca){const dy=+m.to[1]-+m.from[1],dx='abcdefgh'.indexOf(m
 function flechaDir(m){const dy=+m.to[1]-+m.from[1],dx='abcdefgh'.indexOf(m.to[0])-'abcdefgh'.indexOf(m.from[0]);
  return dy>0?(dx<0?'↖':dx>0?'↗':'↑'):dy<0?(dx<0?'↙':dx>0?'↘':'↓'):(dx<0?'←':'→');}
 // modo: 'corto' (lista y fichas), 'inf' (dentro de una frase), 'pasado' (lo que hizo cada uno).
-function enPalabras(m,map,modo){const p=map&&map[m.from];if(!p)return null;
+const FRASES=new Map();
+function enPalabras(m,map,modo){const r=enPalabras0(m,map,modo);
+ if(r&&modo!=='lista'){const k=r.toLowerCase().trim(),l=FRASES.get(k)||[];if(!l.some(x=>x.from===m.from&&x.to===m.to))l.push({from:m.from,to:m.to});FRASES.set(k,l);}
+ return r;}
+function enPalabras0(m,map,modo){const p=map&&map[m.from];if(!p)return null;
  const b=p===p.toUpperCase(),t=p.toLowerCase(),N=NP[t];
  let c=map[m.to];c=c?c.toLowerCase():(t==='p'&&m.from[0]!==m.to[0]?'p':null);
- const jq=/#/.test(m.san)?{corto:' · mate',mini:' · mate',inf:' con jaque mate',pasado:' y dio jaque mate'}[modo]:/\+/.test(m.san)?{corto:' · jaque',mini:' · jaque',inf:' con jaque',pasado:b?' y diste jaque':' y te dio jaque'}[modo]:'';
+ const jq=/#/.test(m.san)?{corto:' · mate',mini:' · mate',lista:' · mate',inf:' con jaque mate',pasado:' y dio jaque mate'}[modo]:/\+/.test(m.san)?{corto:' · jaque',mini:' · jaque',lista:' · jaque',inf:' con jaque',pasado:b?' y diste jaque':' y te dio jaque'}[modo]:'';
  const lado=f=>'abc'.includes(f)?'por la izquierda':'fgh'.includes(f)?'por la derecha':'por el centro';
  const art=x=>FEM(x)?'la':'el';
- if(/O-O/.test(m.san))return {corto:'Enroque',mini:'Enroque',inf:b?'enrocar':'el rival enroca',pasado:b?'enrocaste':'el rival enrocó'}[modo];
+ if(/O-O/.test(m.san))return {corto:'Enroque',mini:'Enroque',lista:'Enroque',inf:b?'enrocar':'el rival enroca',pasado:b?'enrocaste':'el rival enrocó'}[modo];
  if(modo==='mini')return may(N)+(c?' come '+NP[c]:'')+jq;
+ if(modo==='lista')return may(N)+(c?' come en ':' ')+m.to+jq;
  if(modo==='corto')return may(N)+' '+(c?'come '+NP[c]:t==='p'?lado(m.to[0]):dirCorta(m,b))+jq;
  if(b){if(modo==='inf')return (c?`comer ${art(c)} ${NP[c]} del rival con tu ${N}`:t==='p'?`avanzar un peón ${lado(m.to[0])}`:`llevar tu ${N} ${hacia(m,true)}`)+jq;
   return (c?`te comiste ${art(c)} ${NP[c]} del rival con tu ${N}`:t==='p'?`avanzaste un peón ${lado(m.to[0])}`:`llevaste tu ${N} ${hacia(m,true)}`)+jq;}
@@ -636,6 +643,7 @@ function enPalabras(m,map,modo){const p=map&&map[m.from];if(!p)return null;
 const antesDe=i=>posicion(i-1,[]);
 const cortoJ=i=>enPalabras(moves[i],antesDe(i),'corto');
 const miniJ=i=>enPalabras(moves[i],antesDe(i),'mini');
+const listaJ=i=>enPalabras(moves[i],antesDe(i),'lista');
 // Las fichas se nombran por su número de error: «Error 1 · Dama» (así se habla: «el tercer error»).
 const nombreError=i=>{const E=ERR[i];if(!E)return miniJ(i);if(!E.propio)return 'Error del rival · '+miniJ(i);return 'Error '+(ERRS.filter(x=>ERR[x].propio).indexOf(i)+1)+' · '+miniJ(i);};
 const pasadoJ=i=>enPalabras(moves[i],antesDe(i),'pasado');
@@ -645,23 +653,42 @@ function colorEn(sq,ctx){for(const mp of [posicion(ctx,[]),posicion(ctx-1,[])])i
 const RE_SAN_TXT=/(?<![\wáéíóúñ])(?:\d+\s*(?:\.\.\.|…|\.)\s*)(?:[RDTAC][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8])(?:=[DTAC])?[+#]?(?:[?!]+)?(?![\wáéíóúñ])|(?<![\wáéíóúñ])(?:[RDTAC][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8])(?:=[DTAC])?[+#]?(?:[?!]+)?(?![\wáéíóúñ])/g;
 function sinNot(t,ctx){
  if(!/[a-h][1-8]|O-O/.test(t))return t;
+ if(t.includes('\u0001'))return t;
  t=t.replace(/O-O-O|O-O/g,'el enroque');
- t=t.replace(RE_SAN_TXT,tok=>{const w=sanEnPalabras(tok,ctx,'inf');return w?'«'+w+'»':'esa jugada';});
+ t=t.replace(RE_SAN_TXT,tok=>{const j=resolverJugada(tok.replace(/[?!]+$/,''),ctx),w=sanEnPalabras(tok,ctx,'inf');return w&&j?'\u0001J'+j.from+j.to+'\u0002«'+w+'»\u0003':'esa jugada';});
  t=t.replace(/(?<![\wáéíóúñ])(?:(el|la|tu|su|un|una|del|al) )?(rey|dama|reina|torre|alfil|caballo|pe[oó]n)(?: (blanc[oa]|negr[oa]))? de ([a-h][1-8])(?![\wáéíóúñ])/gi,(_,a,pz,col,sq)=>{
   const c=col?(/^b/i.test(col)?'w':'b'):colorEn(sq,ctx),P=pz.toLowerCase().replace('reina','dama').replace('peon','peón'),A=(a||'').toLowerCase();
-  if(c==='w')return (A==='del'?'de tu ':A==='al'?'a tu ':A==='un'||A==='una'?A+' ':'tu ')+P;
-  return (A==='del'||A==='al'||A==='un'||A==='una'?A+' ':(P==='dama'||P==='torre')?'la ':'el ')+P+' del rival';});
- t=t.replace(/\(?(?:diagonal|columna|fila)\s+[a-h]?[1-8]?(?:\s*[–—-]\s*[a-h][1-8])+\)?/g,m=>m.startsWith('(')?'(marcada en el tablero)':'la línea marcada');
- t=t.replace(/\(?[a-h][1-8](?:\s*[–—-]\s*[a-h][1-8])+\)?/g,m=>m.startsWith('(')?'(marcada en el tablero)':'la línea marcada');
+  const S1='\u0001S'+sq+'\u0002',S2='\u0003';
+  if(c==='w')return (A==='del'?'de ':A==='al'?'a ':A==='un'||A==='una'?A+' ':'')+S1+(A==='un'||A==='una'?'':'tu ')+P+S2;
+  return (A==='del'||A==='al'||A==='un'||A==='una'?A+' ':(P==='dama'||P==='torre')?'la ':'el ')+S1+P+' del rival'+S2;});
+ const LIN=m=>{const q=(m.match(/[a-h][1-8]/g)||[]).join(' ');return '\u0001S'+q+'\u0002'+(m.startsWith('(')?'(marcada en el tablero)':'la línea marcada')+'\u0003';};
+ t=t.replace(/\(?(?:diagonal|columna|fila)\s+[a-h]?[1-8]?(?:\s*[–—-]\s*[a-h][1-8])+\)?/g,LIN);
+ t=t.replace(/\(?[a-h][1-8](?:\s*[–—-]\s*[a-h][1-8])+\)?/g,LIN);
  t=t.replace(/\bla columna [a-h]\b/g,'la columna marcada');
  t=t.replace(/ (?:en|a|hacia|desde|por) (?:la casilla )?[a-h][1-8](?![\wáéíóúñ])/g,'');
- t=t.replace(/\b(?:la casilla|casilla) [a-h][1-8](?![\wáéíóúñ])/g,'esa casilla');
- t=t.replace(/(?<![\wáéíóúñ])[a-h][1-8](?![\wáéíóúñ])/g,'esa casilla');
+ t=t.replace(/\b(?:la casilla|casilla) ([a-h][1-8])(?![\wáéíóúñ])/g,(_,q)=>'\u0001S'+q+'\u0002esa casilla\u0003');
+ t=t.replace(/(?<![\wáéíóúñ\u0001JS])([a-h][1-8])(?![\wáéíóúñ\u0002])/g,(x,q,o,all)=>{const ant=all.slice(0,o);return /\u0001[JS][^\u0002]*$/.test(ant)?x:'\u0001S'+q+'\u0002esa casilla\u0003';});
  return t.replace(/ {2,}/g,' ').replace(/ ([.,:;)])/g,'$1');}
 function aplicarSinNot(raices){for(const raiz of raices){if(!raiz)continue;
  const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('textarea,script,style')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
  const l=[];while(w.nextNode())l.push(w.currentNode);
- for(const n of l){const e=n.parentElement.closest('[data-idx]'),ctx=e?+e.dataset.idx:S.idx,v=sinNot(n.nodeValue,ctx);if(v!==n.nodeValue)n.nodeValue=v;}}}
+ for(const n of l){if(n.parentElement.closest('.jref,.sref,button,.hilos'))continue;const e=n.parentElement.closest('[data-idx]'),ctx=e?+e.dataset.idx:S.idx;
+  let v=sinNot(n.nodeValue,ctx);v=marcarFrases(v);if(v===n.nodeValue)continue;
+  if(!v.includes('\u0001')){n.nodeValue=v;continue;}
+  const fr=document.createDocumentFragment();let k=0;const re=/\u0001([JS])([^\u0002]*)\u0002([^\u0003]*)\u0003/g;let m;
+  while((m=re.exec(v))){fr.append(v.slice(k,m.index));const sp=document.createElement('span');sp.tabIndex=0;sp.textContent=m[3];
+   if(m[1]==='J'){sp.className='jref';sp.dataset.from=m[2].slice(0,2);sp.dataset.to=m[2].slice(2,4);}else{sp.className='sref';sp.dataset.sqs=m[2];}
+   sp.title='Pasa el mouse: se marca en el tablero';fr.append(sp);k=m.index+m[0].length;}
+  fr.append(v.slice(k));n.replaceWith(fr);}}}
+// Frases que dijo el propio prototipo («llevar tu torre a la derecha»): se buscan y se enlazan a su jugada.
+// Si una frase sirve para dos jugadas, se elige la que calza con el tablero que se está viendo.
+function jugadaDeFrase(f){const l=FRASES.get(f.toLowerCase().trim());if(!l||!l.length)return null;if(l.length===1)return l[0];
+ const ok=x=>{const a=document.querySelector(`#board [data-sq="${x.from}"] img, #board [data-sq="${x.from}"] .pz`),b=document.querySelector(`#board [data-sq="${x.to}"] img, #board [data-sq="${x.to}"] .pz`);return a||b;};
+ return l.find(ok)||l[l.length-1];}
+function marcarFrases(v){if(!FRASES.size)return v;
+ v=v.replace(/(?<!\u0002)«([^«»\u0001-\u0003]+)»/g,(x,f)=>{const j=jugadaDeFrase(f);return j?'\u0001J'+j.from+j.to+'\u0002'+x+'\u0003':x;});
+ if(!v.includes('\u0001')){const t=v.trim().replace(/[.:]$/,'');const j=t.length>6&&jugadaDeFrase(t);if(j)return v.replace(t,'\u0001J'+j.from+j.to+'\u0002'+t+'\u0003');}
+ return v;}
 // Flechas con el mismo color y trazo que en la versión fácil (js/tablero.js).
 const ARROW={real:{c:'#1d4ed8',d:'',label:'Jugada de la partida'},alt:{c:'#15803d',d:'',label:'Otra jugada (la que se estudia)'},rival:{c:'#ea580c',d:'.32 .2',label:'Amenaza o respuesta del rival'},op:{c:'#15803d',d:'.32 .2',label:'Tu oportunidad'},ghost:{c:'#475569',d:'.01 .16',w:.1,label:'Tu jugada (para comparar)'},seq:{c:'#1d4ed8',d:'',label:'Jugada de la línea'}};
 let lastArrows=[];
@@ -707,7 +734,7 @@ function renderBoard(){
  $('tab-zona').classList.toggle('en-vista',!!v);
  const IC={intento:'?',alt:'⇄',linea:'↪'};
  $('modo').innerHTML=v?`<div class="modo modo-${v.tipo}"><span class="modo-ic" aria-hidden="true">${IC[v.tipo]||'↪'}</span><span class="modo-txt"><b>${esc(v.titulo)}</b><small>${v.tipo==='intento'?'Tu turno':'Es una prueba: tu partida no cambia'}</small></span><button type="button" class="btn-volver" id="volver">← Volver a mi partida</button></div>`:'';
- $('current-move').textContent=v?(last?enPalabras(last,posicion(v.base,v.movs.slice(0,v.step-1)),'corto'):'Antes de mover'):cortoJ(S.idx);
+ $('current-move').textContent=v?(last?enPalabras(last,posicion(v.base,v.movs.slice(0,v.step-1)),'lista'):'Antes de mover'):listaJ(S.idx);
  $('move-subtitle').textContent=v?(v.movs.length?`Paso ${v.step} de ${v.movs.length}`:'Tu turno'):(ERR[S.idx]?(ERR[S.idx].propio?'Tu error':'Error del rival'):(S.idx%2?'Jugada del rival':'Tu jugada'));
  aplicarSinNot([$('modo')]);$('prev').disabled=v?v.step===0:S.idx<=0;$('next').disabled=v?v.step>=v.movs.length:S.idx>=moves.length-1;
 }
@@ -715,10 +742,10 @@ function renderBoard(){
 // ---------- Árbol ----------
 function renderTree(){const sel=S.idx;let html='';
  const celda=i=>{if(i>=moves.length)return '<span class="mv vacia negra"></span>';const m=moves[i],E=ERR[i],on=!S.vista&&sel===i;
-  return `<button type="button" class="mv ${i%2?'negra':''} ${sel===i?'on':''}" data-index="${i}" ${on?'aria-current="true"':''} title="${E?(E.propio?'Tu error':'Error del rival'):''}">${esc(miniJ(i))}${E?` <span class="flag ${E.propio?'severe':'riv'}" aria-label="${E.propio?'Tu error':'Error del rival'}">✖</span>`:''}</button>`;};
+  return `<button type="button" class="mv ${i%2?'negra':''} ${sel===i?'on':''}" data-index="${i}" ${on?'aria-current="true"':''} title="${E?(E.propio?'Tu error':'Error del rival'):''}">${esc(listaJ(i))}${E?` <span class="flag ${E.propio?'severe':'riv'}" aria-label="${E.propio?'Tu error':'Error del rival'}">✖</span>`:''}</button>`;};
  const rama=i=>{const r=S.ramas[i];if(!r||!r.length)return '';
   const viendo=S.vista&&S.vista.tipo==='alt'&&S.idx===i?S.vista.movs[0].san:null;
-  return `<div class="mv-rama" aria-label="Ideas que probaste en ${esc(moves[i].san)}">${r.map(k=>{const a=ERR[i].alts[k],v=llano(a.cp);return `<button type="button" class="${viendo===a.san?'on':''}" data-rama="${i}:${k}" title="Ver en el tablero · ${v.txt}"><span class="r-ic" aria-hidden="true">⑂</span>${esc(enPalabras(a,posicion(ERR[i].base,[]),'corto'))}</button>`;}).join('')}</div>`;};
+  return `<div class="mv-rama" aria-label="Ideas que probaste en ${esc(moves[i].san)}">${r.map(k=>{const a=ERR[i].alts[k],v=llano(a.cp);return `<button type="button" class="${viendo===a.san?'on':''}" data-rama="${i}:${k}" title="Ver en el tablero · ${v.txt}"><span class="r-ic" aria-hidden="true">⑂</span>${esc(enPalabras(a,posicion(ERR[i].base,[]),'lista'))}</button>`;}).join('')}</div>`;};
  html+=`<span class="mv-cab"><i class="pz-color w" aria-hidden="true"></i>Tú · blancas</span><span class="mv-cab b"><i class="pz-color b" aria-hidden="true"></i>Rival · negras</span>`;
  const rel=i=>[i,i+1].some(x=>ERR[x]||(S.ramas[x]&&S.ramas[x].length)||x===S.idx);
  let oc=0;const salto=()=>{if(!oc)return '';const h=`<button type="button" class="mv-salto" data-abrir="1">··· ${oc} jugada${oc>1?'s':''} sin errores ···</button>`;oc=0;return h;};
