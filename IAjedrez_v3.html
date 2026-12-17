@@ -39,6 +39,12 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .hito.cand{border-color:var(--violet);box-shadow:0 0 0 2px var(--violet-s)}
 .hpto{flex:none;width:11px;height:11px;border-radius:50%;margin-top:4px;display:inline-block}
 .hito small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.hito > span:last-child{min-width:0}
+.v3pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.v3pill{font-size:11.5px;line-height:1.3;padding:2px 7px;border-radius:999px;border:1px solid var(--line);background:#f8fafc;color:#334155;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3pill.r-bien{border-color:#86efac;background:#f0fdf4;color:#166534}
+.v3pill.r-igual{border-color:#fcd34d;background:#fffbeb;color:#92400e}
+.v3pill.r-mal{border-color:#fca5a5;background:#fef2f2;color:#991b1b}
 .p-bien{background:var(--green)}.p-leve{background:#e0a03a}.p-grave{background:var(--red)}
 .grupo{border:1px dashed var(--line2);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--muted);background:#fafbfd}
 .grupo summary{cursor:pointer;font-weight:600;color:var(--ink2)}
@@ -341,7 +347,7 @@ const errores = () => HITOS.map((h, k) => ({h, k})).filter(x => x.h.tipo !== 'bi
 const S = {};
 function reiniciar(){
   Object.assign(S, {fase: 'inicio', fen: J.length ? J[J.length - 1].despues : new Chess().fen(), flechas: [], ultima: null, hito: -1, intentos: 0, candidatas: new Set(),
-    sel: null, pieza: null, destinosVer: [], marcas: [], arbol: null, actual: null, cmp: [], nId: 0, adivina: null, adivinadas: 0,
+    sel: null, pieza: null, destinosVer: [], marcas: [], arbol: null, arboles: {}, pistaM: 0, actual: null, cmp: [], nId: 0, adivina: null, adivinadas: 0,
     ultimoNodo: null, correcto: null, piePensar: ''});
   for(const k of Object.keys(M2)) delete M2[k];
 }
@@ -408,7 +414,7 @@ function pintarMomento(){
 function pintarHitos(){
   if(!LISTO){ $('hitos').innerHTML = '<p class="mapa-vacio">El motor está revisando tu partida. En unos segundos aparecen aquí sus momentos.</p>'; return; }
   const cand = S.candidatas || new Set();
-  const btn = (h, k) => `<button class="hito ${S.hito === k ? 'on' : ''} ${cand.has(k) && S.hito !== k ? 'cand' : ''}" data-hito="${k}"><span class="hpto p-${h.tipo}"></span><span>${esc(h.txt)}<small>${esc(h.sub)}${h.tipo !== 'bien' && minuto(h.i) !== null ? (minuto(h.i) < 1 ? ' · en el primer minuto' : ` · hacia el minuto ${minuto(h.i)}`) : ''}</small></span></button>`;
+  const btn = (h, k) => `<button class="hito ${S.hito === k ? 'on' : ''} ${cand.has(k) && S.hito !== k ? 'cand' : ''}" data-hito="${k}"><span class="hpto p-${h.tipo}"></span><span>${esc(h.txt)}<small>${esc(h.sub)}${h.tipo !== 'bien' && minuto(h.i) !== null ? (minuto(h.i) < 1 ? ' · en el primer minuto' : ` · hacia el minuto ${minuto(h.i)}`) : ''}</small>${pastillas(h.i)}</span></button>`;
   const errs = errores();
   const top = new Set(errs.slice().sort((a, b) => b.h.caida - a.h.caida).slice(0, 5).map(x => x.k));
   if(S.hito >= 0) top.add(S.hito);
@@ -420,6 +426,15 @@ function pintarHitos(){
     + (resto.length ? `<details class="grupo"><summary>${resto.length} momento${resto.length > 1 ? 's' : ''} menos importante${resto.length > 1 ? 's' : ''}</summary>${resto.map(x => btn(x.h, x.k)).join('')}</details>` : '');
 }
 const ICON = {bien: '✓', igual: '≈', mal: '✗', inicio: '●', calc: '…'};
+// Las ideas que probaste quedan bajo su momento: el proceso se guarda, no solo el resultado.
+function pastillas(i){
+  const raiz = S.arboles && S.arboles[i]; if(!raiz) return '';
+  const todas = [], rec = n => n.hijos.forEach((h, k) => { if(!(n === raiz && k === 0) && h.res !== 'calc') todas.push(h); rec(h); });
+  rec(raiz);
+  if(!todas.length) return '';
+  const vis = todas.slice(0, 3), mas = todas.length - vis.length;
+  return `<span class="v3pills">${vis.map(n => `<span class="v3pill r-${n.res}" title="${esc(n.nombre)}">${ICON[n.res]} ${esc(n.nombre)}</span>`).join('')}${mas > 0 ? `<span class="v3pill">+${mas}</span>` : ''}</span>`;
+}
 function htmlNodo(n){
   const hijos = n.hijos.length ? `<ul class="arbol" ${n.plegado ? 'hidden' : ''}>${n.hijos.map(htmlNodo).join('')}</ul>` : '';
   const raiz = n === S.arbol;
@@ -777,11 +792,54 @@ function prepararMejor(){
   return M2.listo;
 }
 function mejor(){
-  quitarChips(); S.fase = 'adivinarMejor'; S.fen = J[H().i].antes; S.ultima = null; S.flechas = []; limpiarTablero(); todo();
+  quitarChips(); S.fase = 'adivinarMejor'; S.pistaM = 0; S.fen = J[H().i].antes; S.ultima = null; S.flechas = []; limpiarTablero(); todo();
   ocupado('El motor está buscando la mejor jugada…');
   prepararMejor().then(() => ocupado(''), () => ocupado(''));
   decir('ia', `Volvimos a <b>antes de mover tu ${esc(piezaH())}</b>. Antes de que te la muestre: <b>¿qué pieza moverías tú?</b> Tócala.`,
-    {cls: 'mpaso', et: 'Paso 4 · La mejor jugada', chips: [['Muéstrame la mejor', 'ver-mejor']]});
+    {cls: 'mpaso', et: 'Paso 4 · La mejor jugada', chips: [['Dame una pista', 'pista-mejor'], ['Muéstrame la mejor', 'ver-mejor']]});
+}
+// Pistas de a poco, para que el usuario llegue solo: primero una pregunta, luego la zona y luego la pieza.
+async function pistaMejor(){
+  if(S.fase !== 'adivinarMejor') return;
+  quitarChips();
+  try{ await prepararMejor(); }catch(e){ verMejor(null); return; }
+  ocupado('');
+  if(S.fase !== 'adivinarMejor') return;
+  if(S.pistaM >= 3){ verMejor(null); return; }
+  S.pistaM++;
+  const m = M2.mejor.jugada, fen = J[H().i].antes;
+  let txt;
+  if(S.pistaM === 1){
+    S.marcas = [];
+    const peligro = [];
+    for(const fila of new Chess(fen).board()) for(const p of fila)
+      if(p && p.color === YO && p.type !== 'k' && ataques(fen, p.square).length && !defensas(fen, p.square).length) peligro.push(p.square);
+    txt = m.captured ? '¿Hay alguna pieza del rival que puedas comer?'
+      : m.san.includes('+') ? '¿Puedes darle jaque al rival?'
+      : peligro.includes(m.from) ? '¿Alguna de tus piezas está en peligro?'
+      : '¿Qué pieza tuya podría ir a un mejor lugar?';
+  } else if(S.pistaM === 2){
+    const [c0, f0] = [col(m.to), +m.to[1]];
+    S.marcas = [];
+    for(let dc = -1; dc <= 1; dc++) for(let df = -1; df <= 1; df++){
+      const c = c0 + dc, f = f0 + df;
+      if(c >= 0 && c < 8 && f >= 1 && f <= 8) S.marcas.push(['abcdefgh'[c] + f, 'pista']);
+    }
+    txt = 'Mira la zona marcada: la jugada termina ahí.';
+  } else {
+    S.marcas = [[m.from, 'pista']];
+    txt = `Es ${de(m.piece, YO)} (marcada). Tócala para ver a dónde va.`;
+  }
+  dibujar();
+  decir('ia', esc(txt), {et: `Pista ${S.pistaM} de 3`, chips: [...(S.pistaM < 3 ? [['Otra pista', 'pista-mejor']] : []), ['Muéstrame la mejor', 'ver-mejor']]});
+}
+// Si toca otra pieza, no se le da la respuesta todavía: recibe la pista siguiente.
+async function tocarMejor(sq){
+  try{ await prepararMejor(); }catch(e){ verMejor(sq); return; }
+  if(S.fase !== 'adivinarMejor') return;
+  if(sq === M2.mejor.jugada.from || S.pistaM >= 3){ verMejor(sq); return; }
+  decir('ia', 'No es esa pieza.');
+  pistaMejor();
 }
 async function verMejor(tocada){
   if(S.fase !== 'adivinarMejor') return;
@@ -789,7 +847,7 @@ async function verMejor(tocada){
   try{ await prepararMejor(); }catch(e){ decir('ia', 'El motor no respondió. Recarga la página con Ctrl + F5.', {cls: 'alerta'}); return; }
   ocupado(''); verJugada('mejor');
   const m = M2.mejor.jugada;
-  const acierto = tocada == null ? '' : tocada === m.from ? '<b>¡Bien pensado!</b> Era esa pieza. ' : 'No era esa pieza. ';
+  const acierto = tocada == null ? '' : tocada === m.from ? (S.pistaM ? '<b>¡Bien!</b> ' : '<b>¡Bien pensado!</b> Era esa pieza. ') : 'No era esa pieza. ';
   decir('ia', `${acierto}La mejor era <b>${esc(M2.mejor.nombre)}</b> (flecha verde). ${esc(M2.mejor.porque)}`,
     {cls: 'porque', et: 'La mejor jugada', chips: [['Ver tu jugada', 'ver:tuya'], ['Ver la mejor', 'ver:mejor'], ['Compararlas', 'cmp-mejor', true]]});
 }
@@ -809,8 +867,9 @@ async function probar(){
   quitarChips();
   const h = H(), j = J[h.i];
   S.fase = 'probar'; limpiarTablero();
+  if((!S.arbol || S.arbol.i !== h.i) && S.arboles[h.i]){ S.arbol = S.arboles[h.i]; S.ultimoNodo = null; S.cmp = []; }
   if(!S.arbol || S.arbol.i !== h.i){
-    S.arbol = nuevoNodo(null, {i: h.i, nombre: `Antes de mover tu ${piezaH()}`, fen: j.antes, res: 'inicio', cp: EV[h.i].cp});
+    S.arbol = S.arboles[h.i] = nuevoNodo(null, {i: h.i, nombre: `Antes de mover tu ${piezaH()}`, fen: j.antes, res: 'inicio', cp: EV[h.i].cp});
     S.ultimoNodo = null; S.cmp = [];
     const t = new Chess(j.antes); t.move({from: j.from, to: j.to, promotion: j.promotion || 'q'});
     const n = nuevoNodo(S.arbol, {nombre: 'Lo que jugaste: ' + min(nombreIdea(j, {hijos: []})), jugada: j, fenIdea: t.fen(), res: 'calc'});
@@ -939,7 +998,7 @@ function alClic(sq){
     if(S.intentos === 0) pista(); else revelar(false);
     return;
   }
-  if(S.fase === 'adivinarMejor'){ if(p && p.color === YO){ S.marcas = [[sq, 'toque']]; dibujar(); decir('tu', `Movería ${esc(de(p.type, p.color))}`); verMejor(sq); } return; }
+  if(S.fase === 'adivinarMejor'){ if(p && p.color === YO){ S.marcas = [[sq, 'toque']]; dibujar(); decir('tu', `Movería ${esc(de(p.type, p.color))}`); tocarMejor(sq); } return; }
   if(S.fase === 'adivinar'){ if(p && p.color !== YO){ S.marcas = [[sq, 'toque']]; dibujar(); decir('tu', `Creo que moverá ${esc(de(p.type, p.color))}`); mostrarRespuesta(sq); } return; }
   if(S.fase === 'probar' && S.sel && t.moves({square: S.sel, verbose: true}).some(m => m.to === sq)){ moverIdea(S.sel, sq); return; }
   if(!p){ limpiarTablero(); dibujar(); return; }
@@ -965,7 +1024,7 @@ document.addEventListener('click', e => {
   ({si: () => confirmar(+arg), no: otroMomento, hito: () => proponer(+arg), pista, revelar: () => revelar(false), porque, rival, probar,
     nocomio: () => { quitarChips(); decir('ia', 'No puedo saber qué pensó tu rival. Lo más probable es que no lo viera: es un error fácil de pasar por alto, también para ti.', {chips: [['¿Qué jugada era mejor?', 'mejor', true], ['Probar otra jugada en su lugar', 'probar']]}); },
     'ver-resp': () => mostrarRespuesta(null),
-    mejor, 'ver-mejor': () => verMejor(null), ver: () => verJugada(arg), 'cmp-mejor': compararMejor,
+    mejor, 'ver-mejor': () => verMejor(null), 'pista-mejor': pistaMejor, ver: () => verJugada(arg), 'cmp-mejor': compararMejor,
     seguir: () => { quitarChips(); decir('ia', 'Mueve otra pieza desde esta posición: se abre una rama nueva dentro de esta idea.'); },
     raiz: () => { quitarChips(); irANodo(S.arbol, false); decir('ia', `Volviste a <b>antes de mover tu ${esc(piezaH())}</b>. Prueba otra idea.`); },
     color: () => { quitarChips(); const p = PEND; PEND = null; if(p) usarPartida(p.pgn, {...p, color: arg}); },
@@ -995,6 +1054,8 @@ function enviar(txt){
   decir('tu', esc(txt));
   if(!LISTO){ decir('ia', 'Todavía estoy revisando tu partida. Un momento…'); return; }
   if(S.fase === 'cierre'){ guardarAprendido(txt); return; }
+  if(S.fase === 'adivinarMejor' && /pista|ayuda/i.test(txt)){ pistaMejor(); return; }
+  if(S.fase === 'adivinarMejor' && /mu[eé]stra|dime|cu[aá]l es|no s[eé]/i.test(txt)){ verMejor(null); return; }
   if(/por ?qu[eé]/i.test(txt) && S.fase === 'explicar'){ porque(); return; }
   if(/lichess|link|otra partida/i.test(txt)){ decir('ia', 'Pega aquí el link completo de tu partida de Lichess, por ejemplo <i>lichess.org/AbCdEfGh</i>.'); return; }
   if(S.fase === 'inicio' || S.fase === 'fin' || /momento|cuando|perd|mov[ií]|com[ií]|error/i.test(txt)){ buscarMomento(txt); return; }
