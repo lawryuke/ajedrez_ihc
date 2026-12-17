@@ -41,7 +41,7 @@
 *,*::before,*::after{box-sizing:border-box}html{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--page)}body{margin:0;min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #80a8ff;outline-offset:3px}a{color:var(--blue)}
 .topbar{height:71px;background:#182f51;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,2.3vw,36px);gap:20px}.brand{display:flex;align-items:center;gap:13px;min-width:0}.logo{width:40px;height:40px;display:grid;place-items:center;background:#ffffff1f;border:1px solid #ffffff35;border-radius:11px;font:29px Georgia,serif}.brand h1{font-size:17px;letter-spacing:-.02em;margin:0;font-weight:750;white-space:nowrap}.brand small{display:block;color:#bfcfe6;font-size:12px;margin-top:1px}.topmeta{display:flex;align-items:center;gap:10px;font-size:12px}.top-pill{border:1px solid #9fb3d340;background:#fff2;color:#dce9fb;padding:7px 11px;border-radius:24px}.text-btn{color:#e7effe;background:transparent;border:1px solid #aec3e34d;border-radius:10px;padding:9px 12px;font-size:12px}.text-btn:hover{background:#fff2}
 /* El chat (derecha) se lleva el espacio: árbol y tablero más angostos que en el prototipo. */
-.layout{max-width:1920px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.68fr) minmax(170px,.32fr);grid-template-areas:"chat tablero arbol";gap:14px;padding:14px 16px;height:calc(100vh - 71px)}
+.layout{max-width:1920px;margin:0 auto;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.68fr) minmax(170px,.32fr);grid-template-areas:"chat tablero arbol";gap:14px;padding:14px clamp(16px,5vw,110px);height:calc(100vh - 71px)}
 .panel{min-width:0;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
 .panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px 12px;border-bottom:1px solid #e9edf3}.panel-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:740;margin:0;letter-spacing:-.01em}.subtle{color:var(--muted);font-size:12px}.icon-dot{font-size:17px;color:var(--blue)}
 /* Árbol */
@@ -51,7 +51,7 @@
    acotados a .board-panel para que no choquen con los del chat. */
 .board-panel{display:flex;flex-direction:column;--navy:#162c4e;--blue-s:#eaf1fe;--blue-d:#1446a8;--ink2:#33445c;--line2:#d3dbe6;--violet-s:#f3eefe;--green-s:#e9f7ee}
 .board-panel .tab-zona{flex:1;min-height:0;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 14px 0}
-.board-panel .tab-zona>*{--tb:min(100cqw,100cqh - 92px)}
+.board-panel .tab-zona>*{--tb:calc(min(100cqw,100cqh - 92px) * .88)}
 .board-panel .fila-top{width:var(--tb);height:48px;flex:none}
 .board-panel .jugadores{width:100%;height:48px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .board-panel .tab-zona.en-vista .jugadores{display:none}
@@ -120,13 +120,17 @@
 .msg.yo .sref{text-decoration-color:#99f6e4}.msg.yo .sref:hover,.msg.yo .sref.on{background:#ffffff33}
 .board-panel .casilla.ref-sq{background-image:linear-gradient(#14b8a666,#14b8a666);box-shadow:inset 0 0 0 3px #0d9488;z-index:1}
 /* Jugadas en filas como en Lichess: número · blancas · negras. Las ideas probadas cuelgan bajo su fila. */
-.mv-tabla{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);font-size:13px;border:1px solid #e9edf3;border-radius:10px;overflow:hidden}
+.mv-tabla{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);font-size:13px;border:1px solid #e9edf3;border-radius:10px}
+.mv-cab{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:4px;padding:6px 6px;letter-spacing:-.01em;background:#f2f5f9;border-bottom:1px solid #dfe5ed;font-size:11px;font-weight:700;color:#40516a;white-space:nowrap;overflow:hidden}.mv-cab.n{justify-content:center;padding:6px 0;color:#8b98a7}.mv-cab.b{background:#e9edf3}
+.mv.negra{background:#f4f6f9}.mv.negra:hover{background:#eaf0f8}.mv.negra.on{background:var(--blue-soft)}
+.pz-color{flex:none;width:10px;height:10px;border-radius:50%;border:1.5px solid #5c6b7e;display:inline-block}.pz-color.w{background:#fff}.pz-color.b{background:#1c2c42;border-color:#1c2c42}
 .mv-n{color:#8b98a7;font-size:12px;display:grid;place-items:center;background:#f6f8fb;border-bottom:1px solid #eef1f5}
 .mv{display:flex;align-items:center;gap:4px;min-height:30px;min-width:0;border:0;border-bottom:1px solid #eef1f5;border-radius:0;background:transparent;text-align:left;padding:4px 8px;font-weight:600;color:#3b4a5d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mv:hover{background:#f2f6fc}.mv.on{background:var(--blue-soft);color:#124aa9;box-shadow:inset 3px 0 var(--blue)}
 .mv.vacia{cursor:default}.mv.vacia:hover{background:transparent}
-.mv-rama{grid-column:1/-1;padding:5px 8px 6px 36px;background:#f8fbff;border-bottom:1px solid #eef1f5}
-.mv-rama .branch-label{margin:0 0 3px}.mv-rama button{display:flex;justify-content:space-between;width:100%;border:1px solid transparent;background:transparent;border-radius:7px;padding:3px 7px;font-size:12px;font-weight:600;color:#315d99;border-left:2px solid #b7cef4}.mv-rama button:hover{background:#eaf2ff}
+.mv-rama{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;padding:3px 6px 5px 32px;border-bottom:1px solid #eef1f5}
+.mv-rama button{display:inline-flex;align-items:baseline;gap:4px;border:1px solid #d6e0ed;background:#fff;border-radius:12px;padding:1px 8px;font-size:12px;font-weight:600;color:#3b4a60;white-space:nowrap}.mv-rama button:hover{background:#f1f6ff;border-color:#a4c5f5}.mv-rama button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9}
+.mv-rama .r-ic{color:#8aa6cf;font-size:11px}.mv-rama .r-ev{font-size:11px;font-weight:700}.r-ev.gana,.r-ev.mejor{color:#11684d}.r-ev.pareja{color:#6b7a8c}.r-ev.peor{color:#9a5d0c}.r-ev.pierde{color:#a13b38}
 /* Casillas que la IA marca sola con su respuesta (foco). */
 .board-panel .casilla.foco{background-image:linear-gradient(#14b8a64d,#14b8a64d);box-shadow:inset 0 0 0 4px #0d9488;animation:foco 1.2s ease-out 1}
 @keyframes foco{0%{box-shadow:inset 0 0 0 10px #14b8a6}100%{box-shadow:inset 0 0 0 4px #0d9488}}
@@ -137,7 +141,7 @@
 .corto{font-size:15px;margin:0 0 6px}
 details.mas{margin-top:6px;font-size:13px;color:#45566e}details.mas summary{cursor:pointer;color:var(--blue);font-size:12px;font-weight:600}details.mas[open] summary{margin-bottom:6px}
 /* Hilos por jugada */
-.hilos{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:5px;align-items:center;padding:7px 18px;border-bottom:1px solid #e9edf3;font-size:12px}.hilos:empty{display:none}.hilos>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.hilos button{border:1px solid #d6e0ed;background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;color:#3b4a60}.hilos button:hover{background:#f1f6ff}.hilos button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;font-weight:700}.hilos button{flex:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.hilos button small{color:var(--muted)}.hilos .h-dots{letter-spacing:1px;color:#c3cdd9;font-size:9px}.hilos .h-dots b{color:var(--teal)}.hilos .h-err{color:var(--red);font-size:10px}.hilos .h-riv{font-size:10px;font-weight:750;color:#55606e;background:#f1f3f6;border-radius:5px;padding:0 5px}.hilos button.on .h-riv{background:#fff}.hilos .h-otras{margin-left:8px;padding-left:10px;border-left:1px solid #dfe5ed}
+.hilos{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 14px;border-bottom:1px solid #e9edf3;font-size:12px}.hilos:empty{display:none}.hilos>b{color:#40516a;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.hilos button{border:1px solid #d6e0ed;background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;color:#3b4a60}.hilos button:hover{background:#f1f6ff}.hilos button.on{background:var(--blue-soft);border-color:#82b1ff;color:#124aa9;font-weight:700}.hilos button{flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:2px 6px}.hilos .pz-color{width:8px;height:8px;border-width:1.2px}.hilos .h-err.riv{color:#8b98a7}.hilos button small{color:var(--muted)}.hilos .h-dots{letter-spacing:1px;color:#c3cdd9;font-size:9px}.hilos .h-dots b{color:var(--teal)}.hilos .h-err{color:var(--red);font-size:10px}.hilos .h-riv{font-size:10px;font-weight:750;color:#55606e;background:#f1f3f6;border-radius:5px;padding:0 5px}.hilos button.on .h-riv{background:#fff}.hilos .h-otras{margin-left:8px;padding-left:10px;border-left:1px solid #dfe5ed}
 .hilo-vacio{align-self:center;text-align:center;color:#7b8ba0;font-size:13px;margin:auto 0;max-width:360px;line-height:1.5}
 @media(max-width:1020px){.board-panel .tab-zona{flex:none;container-type:inline-size;height:auto}.board-panel .tab-zona>*{--tb:100cqw}.board-panel .nav-b{width:130px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#tablero,.board-panel .evb i{transition:none}}
@@ -174,7 +178,7 @@ details.mas{margin-top:6px;font-size:13px;color:#45566e}details.mas summary{curs
 .composer{border-top:1px solid #e9edf3;padding:10px 18px 12px;background:#fdfefe}.composer-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;flex-wrap:wrap}.sugs{display:flex;flex-wrap:wrap;gap:5px}.sugs button{border:1px solid #c9daf6;background:white;border-radius:16px;color:#315d99;padding:5px 10px;font-size:12px}.sugs button:hover{background:#eaf2ff}.espera{font-size:11px;font-weight:750;color:#8a540f;background:var(--amber-soft);border:1px solid #f1d7a8;border-radius:20px;padding:3px 9px}.espera[hidden]{display:none}
 .compose-controls{display:flex;align-items:flex-end;gap:9px}.question{min-width:0;flex:1;resize:none;min-height:50px;max-height:130px;border:1px solid #cfd8e7;border-radius:11px;padding:12px;color:#23354c;font-size:14px;line-height:1.5}.question::placeholder{color:#8492a5}.send{border:1px solid #1556c5;background:var(--blue);color:#fff;border-radius:11px;min-height:50px;padding:10px 20px;font-weight:750;font-size:13px}.send:hover{background:#1552b9}.composer-tip{margin:7px 0 0;font-size:10px;color:#8b96a6;line-height:1.5}
 .right-panel{grid-area:chat}.board-panel{grid-area:tablero}.tree-panel{grid-area:arbol}
-@media(max-width:1270px){.layout{grid-template-columns:minmax(0,1fr) minmax(0,.66fr) minmax(160px,.34fr);gap:10px;padding:10px}}
+@media(max-width:1270px){.layout{grid-template-columns:minmax(0,.85fr) minmax(0,.66fr) minmax(160px,.34fr);gap:10px;padding:10px clamp(10px,3vw,36px)}}
 @media(max-width:1020px){.layout{grid-template-columns:minmax(300px,1fr) minmax(200px,.6fr);grid-template-areas:"chat chat" "tablero arbol";height:auto}.right-panel{height:85vh}.tree-panel,.board-panel{height:560px}.board-frame{max-width:400px}}
 @media(max-width:660px){.layout{grid-template-columns:1fr;grid-template-areas:"chat" "tablero" "arbol";padding:8px}.board-panel{height:auto}.tree-panel{height:380px}.right-panel{height:88vh}.top-pill{display:none}.brand h1{font-size:15px}.msg{max-width:100%}.msg.yo{max-width:85%}}
 @media(prefers-reduced-motion:reduce){.chat-hilo{scroll-behavior:auto}}
@@ -521,10 +525,12 @@ function renderBoard(){
 
 // ---------- Árbol ----------
 function renderTree(){const sel=S.idx;let html='';
- const celda=i=>{if(i>=moves.length)return '<span class="mv vacia"></span>';const m=moves[i],E=ERR[i],on=!S.vista&&sel===i;
-  return `<button type="button" class="mv ${sel===i?'on':''}" data-index="${i}" ${on?'aria-current="true"':''} title="${esc(m.san)}${E?' · '+(E.propio?'Tu error':'Error del rival'):''}">${esc(m.san.replace(/^\d+\.(\.\.)?\s*/,''))}${E?` <span class="flag ${E.propio?'severe':'riv'}" aria-label="${E.propio?'Tu error':'Error del rival'}">✖</span>`:''}</button>`;};
+ const celda=i=>{if(i>=moves.length)return '<span class="mv vacia negra"></span>';const m=moves[i],E=ERR[i],on=!S.vista&&sel===i;
+  return `<button type="button" class="mv ${i%2?'negra':''} ${sel===i?'on':''}" data-index="${i}" ${on?'aria-current="true"':''} title="${esc(m.san)}${E?' · '+(E.propio?'Tu error':'Error del rival'):''}">${esc(m.san.replace(/^\d+\.(\.\.)?\s*/,''))}${E?` <span class="flag ${E.propio?'severe':'riv'}" aria-label="${E.propio?'Tu error':'Error del rival'}">✖</span>`:''}</button>`;};
  const rama=i=>{const r=S.ramas[i];if(!r||!r.length)return '';
-  return `<div class="mv-rama"><div class="branch-label">⑂ Ideas que probaste</div>${r.map(k=>{const a=ERR[i].alts[k];return `<button type="button" data-rama="${i}:${k}"><span>${esc(a.san)}</span><span class="nota" title="${llano(a.cp).txt}">${num(a.cp)}</span></button>`;}).join('')}</div>`;};
+  const viendo=S.vista&&S.vista.tipo==='alt'&&S.idx===i?S.vista.movs[0].san:null;
+  return `<div class="mv-rama" aria-label="Ideas que probaste en ${esc(moves[i].san)}">${r.map(k=>{const a=ERR[i].alts[k],v=llano(a.cp);return `<button type="button" class="${viendo===a.san?'on':''}" data-rama="${i}:${k}" title="Ver ${esc(a.san)} en el tablero · ${v.txt}"><span class="r-ic" aria-hidden="true">⑂</span>${esc(a.san.replace(/^\d+\.(\.\.)?\s*/,''))}<span class="r-ev ${v.cls}">${num(a.cp)}</span></button>`;}).join('')}</div>`;};
+ html+=`<span class="mv-cab n">#</span><span class="mv-cab"><i class="pz-color w" aria-hidden="true"></i>Tú · blancas</span><span class="mv-cab b"><i class="pz-color b" aria-hidden="true"></i>Rival · negras</span>`;
  for(let i=0;i<moves.length;i+=2)html+=`<span class="mv-n">${i/2+1}</span>${celda(i)}${celda(i+1)}${rama(i)}${rama(i+1)}`;
  $('tree').innerHTML=html;
  const on=$('tree').querySelector('.mv.on');if(on)on.scrollIntoView({block:'nearest'});}
@@ -557,8 +563,8 @@ function renderHilos(){const c={};S.msgs.forEach(m=>{if(m.who!=='sis'&&m.idx!=nu
  const otras=Object.keys(c).map(Number).filter(i=>!ERR[i]).sort((a,b)=>a-b);
  const ficha=i=>{const E=ERR[i],n=c[i]||0;
   const tit=(E?`${E.propio?'Tu error grave':'Error del rival'} · ${num(E.antes)} → ${num(E.despues)}`:'Jugada sin error')+` · ${n?n+' mensaje'+(n>1?'s':''):'sin conversación todavía'}`;
-  const det=E?(E.propio?(S.hecho[i]?`<span class="h-dots">${dots(i)}</span>`:'<span class="h-err" aria-hidden="true">✖</span>'):'<span class="h-riv">rival</span>'):`<small>${n}</small>`;
-  return `<button type="button" class="${i===S.idx?'on':''}" data-hilo="${i}" title="${esc(tit)}" ${i===S.idx?'aria-current="true"':''}>${esc(moves[i].san)}${det}</button>`;};
+  const det=E?(E.propio?(S.hecho[i]?`<span class="h-dots">${dots(i)}</span>`:'<span class="h-err" aria-hidden="true">✖</span>'):'<span class="h-err riv" aria-hidden="true">✖</span>'):`<small>${n}</small>`;
+  return `<button type="button" class="${i===S.idx?'on':''}" data-hilo="${i}" title="${esc(tit)}" ${i===S.idx?'aria-current="true"':''}><i class="pz-color ${i%2?'b':'w'}" aria-label="${i%2?'negras':'blancas'}"></i>${esc(moves[i].san)}${det}</button>`;};
  $('hilos').innerHTML=`<b>Errores</b>`+ERRS.map(ficha).join('')+(otras.length?`<b class="h-otras">Otras</b>`+otras.map(ficha).join(''):'');
  const on=$('hilos').querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});}
 function ia(r,q){S.msgs.push({who:'ia',q,...r,idx:S.idx});}
