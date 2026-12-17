@@ -517,11 +517,17 @@ function altPorPalabras(n,idx){const E=ERR[idx];if(!E)return null;const mp=posic
  if(!l.length){const p=mp[moves[idx].from];return p&&p.toLowerCase()===pz[0]?'jugada':null;}
  l.sort((x,y)=>(E.propio?1:-1)*(y[1].cp-x[1].cp));return l[0][0];}
 // «cuando perdí la dama», «al principio», «el alfil contra mi dama»: busca el momento entre los errores.
+// ¿En ese momento el rival podía comerse (o se comió) esa pieza? Mira la amenaza y la jugada siguiente.
+function pierde(i,pz,soloReal){const E=ERR[i],mp=posicion(i,[]),de=x=>{const p=mp[x];return p&&p.toLowerCase()===pz;};
+ if(soloReal){const sig=moves[i+1];return !!(sig&&de(sig.to));}
+ const sq=(E.amenaza&&E.amenaza.san||'').match(/x([a-h][1-8])/);if(sq&&de(sq[1]))return true;
+ const sig=moves[i+1];return !!(sig&&de(sig.to));}
 function buscarMomento(n){
  if(!/cuando|perd[ií]|me (comi|quit)|mov[ií]|al (principio|inicio|comienzo|final)|a la mitad|al medio|primer error|ultimo error|contra (su|mi|tu|la|el)/.test(n))return null;
  let l=ERRS.filter(i=>/rival/.test(n)&&!/\bmi |\bme /.test(n)?!ERR[i].propio:ERR[i].propio);
  const pz=PZ_TXT.filter(([re])=>re.test(n)).map(x=>x[1]);
  if(pz.length){const f=l.filter(i=>pz.every(p=>ERR[i].tags.includes(p)));if(f.length)l=f;}
+ if(pz.length&&/perd[ií]|me (la |lo )?(quit|comi)(o|eron|aron)\b|me (la|lo) (comio|quito)/.test(n)){const real=l.filter(i=>pierde(i,pz[0],true)),f=real.length?real:l.filter(i=>pierde(i,pz[0]));if(f.length)l=f;}
  if(/principio|inicio|comienzo|primer/.test(n))l=l.slice(0,1);else if(/final|ultimo/.test(n))l=l.slice(-1);else if(/mitad|medio/.test(n))l=[l[Math.floor(l.length/2)]];
  return l.length?l:null;}
 const ORD=[[/\b(primer|primero|primera|1ro|1er|uno)\b/,0],[/\b(segundo|segunda|2do|dos)\b/,1],[/\b(tercer|tercero|tercera|3ro|3er|tres)\b/,2],[/\b(cuarto|cuarta|4to|cuatro)\b/,3],[/\b(quinto|quinta|5to|cinco)\b/,4],[/\b(sexto|sexta|6to|seis)\b/,5]];
@@ -587,6 +593,7 @@ function conMotor(q,n,idx,pz){MOTOR_OCUPADO=true;const k0=S.msgs.length;
  calcularAlt(idx,pz).then(()=>{MOTOR_OCUPADO=false;responderTarde(q,k0);},e=>{console.warn(e);MOTOR_OCUPADO=false;S.msgs.splice(k0,1);
   ia({sec:'',ent:'',html:'<p>El motor no respondió. Prueba otra vez.</p>',espera:S.espera},q);render();});
  return {sec:'',ent:'',html:`<p class="pensando">Lo calculo con el motor: busco la mejor jugada de tu ${NP[pz]}…</p>`,espera:S.espera};}
+const NO_SE_SOLO=/^\s*(no (lo )?se|ni idea|no tengo idea|no se me ocurre( nada)?|no estoy seguro)\s*[.!]*\s*$/;
 const NO_SE=/\bno (lo )?se\b|ni idea|no tengo idea|muestr|\bdime\b|dimela|dila\b|ensena|revela|me rindo|rindo|no se me ocurre|dime cual/;
 
 // ---------- ¿De qué sección habla? ----------
@@ -673,7 +680,7 @@ function aplicarSinNot(raices){for(const raiz of raices){if(!raiz)continue;
  const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('textarea,script,style')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
  const l=[];while(w.nextNode())l.push(w.currentNode);
  for(const n of l){if(n.parentElement.closest('.jref,.sref,button,.hilos'))continue;const e=n.parentElement.closest('[data-idx]'),ctx=e?+e.dataset.idx:S.idx;
-  let v=sinNot(n.nodeValue,ctx);v=marcarFrases(v);if(v===n.nodeValue)continue;
+  let v=sinNot(n.nodeValue,ctx);v=marcarFrases(v.replace(/\b(pieza|torre|dama|alfil|caballo|pe[oó]n) (negr[oa])\b/g,'$1 del rival').replace(/\bpiezas negras\b/g,'piezas del rival'));if(v===n.nodeValue)continue;
   if(!v.includes('\u0001')){n.nodeValue=v;continue;}
   const fr=document.createDocumentFragment();let k=0;const re=/\u0001([JS])([^\u0002]*)\u0002([^\u0003]*)\u0003/g;let m;
   while((m=re.exec(v))){fr.append(v.slice(k,m.index));const sp=document.createElement('span');sp.tabIndex=0;sp.textContent=m[3];
@@ -816,7 +823,7 @@ function responder(q,forzada){
  // Si la IA esperaba una respuesta (objetivo, intento, predicción…), lo que escribe es esa respuesta,
  // salvo que haga una pregunta nueva que se reconoce como otra sección.
  // Una pregunta («?») o una orden que empieza por la sección («compara…», «explícame…») abre esa sección.
- const pide=buscarOrdinal(n)||/^\s*(y )?cuando\b/.test(n)&&buscarMomento(n)||sec&&(q.includes('?')||/^\s*(compara|explica|explicame|ensename|muestrame (como|la linea|que)|como sigue|que paso|que debi|ayuda|resumen|cuales fueron)/.test(n));
+ const pide=buscarOrdinal(n)||/^\s*(y )?cuando\b/.test(n)&&buscarMomento(n)||sec&&(q.includes('?')||/^\s*(compara|explica|explicame|ensename|muestrame (como|la linea|que)|como sigue|que paso|que debi|ayuda|resumen|cuales fueron)/.test(n)||/^\s*(y )?(si|que|como|por que|cual|cuales|donde)\b/.test(n));
  if(!forzada&&/^\s*(hola|buenas|gracias|muchas gracias|ok|okay|vale|genial|perfecto)\s*[!.]*\s*$/.test(n))return {sec:'',ent:'',html:/^\s*(hola|buenas)/.test(n)?'<p>¡Hola! ¿Qué momento quieres revisar?</p>':'<p>De nada. ¿Seguimos?</p>',espera:S.espera};
  if(!forzada&&E_()&&/^\s*(no (lo )?entiendo|no entendi|no te entiendo)\b/.test(n))return R.que(n);
  if(!forzada&&!MOTOR_OCUPADO){const enIntento=S.espera&&S.espera.tipo==='intento'&&!pide,idx=enIntento?S.espera.idx:S.idx;
@@ -941,6 +948,7 @@ function atenderEspera(q,n){const esp=S.espera,E=ERR[esp.idx];
 
  case 'intento':{
   if(!S.vista||S.vista.tipo!=='intento')S.vista={tipo:'intento',titulo:'Busca algo mejor',base:E.base,movs:[],step:0};
+  if(NO_SE_SOLO.test(n)&&(esp.n||0)<ERR[esp.idx].pistas.length)return darPista(esp,'<p>No pasa nada: te doy una pista.</p>','Entendí: no se te ocurre ninguna.');
   if(NO_SE.test(n)){const r=revelar('');r.html=escalera(ESCALERA.length)+r.html;return r;}
   if(PISTA.test(n))return darPista(esp,'','Entendí: quieres una pista.');
   const k=buscarAlt(n,esp.idx)||altPorPalabras(n,esp.idx);
@@ -953,13 +961,15 @@ function atenderEspera(q,n){const esp=S.espera,E=ERR[esp.idx];
   return darPista(esp,`<p>${esc(a.san)} ${chip(a.cp)}: ${a.idea} ${mejora?`<b>Es mejor que ${esc(san())}</b>, pero hay algo mejor todavía.`:`No mejora mucho a ${esc(san())}.`}</p>`,`Entendí: propones ${a.san}.`);}
 
  case 'eleccion':{const ac=acuerdo();
-  let k=buscarAlt(n,esp.idx)||esp.fijo||esp.alt||null;
+  if(PISTA.test(n)&&!esp.reintento)return {sec:'razon',ent:'Entendí: quieres una pista.',html:`<p>Pista: fíjate en ${esc(E.pistaRazon||'qué piezas rivales llegan a esa casilla')}.</p>`,turno:'¿Por qué crees que es mejor?',espera:{...esp,reintento:true}};
+  if(NO_SE.test(n)||PISTA.test(n))esp.reintento=true;
+  let k=(NO_SE.test(n)||PISTA.test(n))?(esp.fijo||esp.alt||null):buscarAlt(n,esp.idx)||esp.fijo||esp.alt||null;
   const a=k&&k!=='jugada'?E.alts[k]:null;
   const raz=(E.razones||RAZ_GEN).filter(r=>r.re.test(n));
   let html='';
   if(k==='jugada')html+=`<p>Te quedas con tu jugada, ${esc(san())}. ${E.costo?`El problema es que ${esc(E.costo)}.`:''}</p>`;
-  else if(a&&!esp.fijo)html+=`<p>Eliges <b>${esc(a.san)}</b> ${chip(a.cp)}. ${a.mejor?'Coincide con la mejor jugada.':(E.propio?a.cp>E.despues+150:a.cp<E.despues-150)?'Es mucho mejor que la que se jugó, aunque no la mejor.':'No es mucho mejor que la que se jugó.'}</p>`;
-  const clave=raz.some(r=>r.clave);
+  else if(a&&!esp.fijo&&!NO_SE.test(n))html+=`<p>Eliges <b>${esc(a.san)}</b> ${chip(a.cp)}. ${a.mejor?'Coincide con la mejor jugada.':(E.propio?a.cp>E.despues+150:a.cp<E.despues-150)?'Es mucho mejor que la que se jugó, aunque no la mejor.':'No es mucho mejor que la que se jugó.'}</p>`;
+  const clave=raz.some(r=>r.clave)&&!NO_SE.test(n);
   if(raz.length)html+=`<ul class="razones">${raz.map(r=>`<li class="${r.clave?'ok':''}">${r.clave?'✓':'•'} ${r.fb}</li>`).join('')}</ul>`;
   if(!clave&&!esp.reintento){html+=`<p>No encuentro en tu respuesta un motivo que pueda comprobar en el tablero.</p>`;
    return {sec:'razon',ent:'Entendí: me das tu razonamiento.',html,turno:`Pista: fíjate en ${esc(E.pistaRazon||'qué piezas rivales llegan a esa casilla')}. ¿Lo intentas otra vez?`,espera:{...esp,reintento:true}};}
@@ -984,6 +994,7 @@ function atenderEspera(q,n){const esp=S.espera,E=ERR[esp.idx];
   return {sec:'razon',ent:'Entendí.',html:`<p>Era esto: ${esc(E.amenaza.txt)}. ${E.real}</p>`,casillas:['a1','a2'],turno:'¿Qué regla te llevarías de aquí para tus partidas?',espera:{tipo:'regla',idx:esp.idx}};}
 
  case 'regla':{const ac=acuerdo();const ok=LECCION_RE.test(n);
+  if(NO_SE.test(n)||PISTA.test(n)){ac.regla=E.leccion;return {sec:'razon',ent:'Entendí: quieres que te proponga una.',html:`<p>Te propongo esta, y la guardo arriba: «${esc(E.leccion)}»</p>`,turno:'¿Seguimos con otro error?',espera:null};}
   if(!ok&&buscarAlt(n,esp.idx)&&!esp.n)return {sec:'razon',ent:'Entendí: me nombras una jugada.',html:'<p>Eso es una jugada concreta. Una regla sirve para cualquier partida, por ejemplo: «antes de hacer X, reviso Y».</p>',turno:'¿Qué regla te llevarías de este error?',espera:{...esp,n:1}};
   ac.regla=cita;
   const otros=ERRS.filter(i=>ERR[i].propio&&ERR[i].leccion===LECCION_DAMA).map(i=>moves[i].san);
