@@ -4,57 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IAjedrez · rediseño v3 (prototipo)</title>
-<link rel="stylesheet" href="css/iajedrez.css?v=1216180000">
-<link rel="stylesheet" href="css/iajedrez-facil.css?v=1216180000">
+<link rel="stylesheet" href="css/iajedrez.css?v=1216200000">
+<link rel="stylesheet" href="css/iajedrez-facil.css?v=1216200000">
 <style>
 /* Rediseño v3: IAjedrez acompaña al usuario en vez de mostrarle todo con clics.
-   Prototipo: la partida de ejemplo y las respuestas de la IA van preparadas. */
+   Funciona con cualquier partida (ejemplo o link de Lichess): todo sale del análisis del motor;
+   las respuestas del rival, el mapa de ideas y las preguntas sobre las piezas se calculan con el motor y el tablero. */
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .top{flex:none}
 .estado{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;background:#ffffff14;border:1px solid #ffffff2e;border-radius:999px;padding:6px 12px}
 .estado i{width:9px;height:9px;border-radius:50%;background:#34d399}
 .estado.ocupado i{background:#fbbf24;animation:lat 1s infinite}
 @keyframes lat{50%{opacity:.3}}
-.v3{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 400px;gap:14px;padding:14px}
+.v3{flex:1;min-height:0;display:grid;grid-template-columns:290px minmax(0,1fr) 400px;gap:14px;padding:14px}
 .v3col{min-height:0;display:flex;flex-direction:column;gap:12px}
 .v3card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;min-height:0}
 .v3card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
-/* Hitos: la partida contada en momentos, sin números de jugada */
+/* Momentos: la partida contada con palabras, sin números de jugada */
 .hitos{display:flex;flex-direction:column;gap:6px;overflow:auto}
 .hito{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 10px;width:100%}
 .hito:hover{border-color:var(--line2);background:#fafbfd}
 .hito.on{border-color:var(--blue);background:var(--blue-s)}
-.hito .hpto{flex:none;width:11px;height:11px;border-radius:50%;margin-top:4px}
+.hito.cand{border-color:var(--violet);box-shadow:0 0 0 2px var(--violet-s)}
+.hpto{flex:none;width:11px;height:11px;border-radius:50%;margin-top:4px;display:inline-block}
 .hito small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .p-bien{background:var(--green)}.p-leve{background:#e0a03a}.p-grave{background:var(--red)}
 .grupo{border:1px dashed var(--line2);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--muted);background:#fafbfd}
 .grupo summary{cursor:pointer;font-weight:600;color:var(--ink2)}
 .grupo .hito{margin-top:6px}
 .escala{margin-top:8px;font-size:12.5px;background:none;border:0;color:var(--blue);text-decoration:underline;padding:0;align-self:flex-start}
-/* Mapa de ideas (traza): cada idea probada queda guardada */
-.mapa{flex:1;display:flex;flex-direction:column;overflow:auto}
-.mapa-vacio{font-size:13px;color:var(--muted)}
-.arbol{list-style:none;margin:0;padding:0 0 0 4px;overflow:auto}
-.raiz{font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:6px}
-.rama{position:relative;padding-left:18px;margin:5px 0}
-.rama::before{content:"";position:absolute;left:5px;top:-6px;bottom:50%;border-left:2px solid var(--line2);border-bottom:2px solid var(--line2);width:10px;border-bottom-left-radius:6px}
-.nodo{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 9px;font-size:13px;display:flex;gap:8px;align-items:flex-start}
-.nodo.elegida{border-color:var(--violet);box-shadow:0 0 0 2px var(--violet-s)}
+/* Mapa de ideas (DesignTrace): ramas que crecen; cada nodo es una posición a la que se puede volver */
+.mapa{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.v3card.mapa[hidden]{display:none}
+.mapa-cab{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mapa-cab h2{margin:0}
+.mini{margin-left:auto;border:1px solid var(--line2);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:600;color:var(--ink2)}
+#mapa{flex:1;overflow:auto;min-height:0}
+.mapa-vacio{font-size:13px;color:var(--muted);margin:0}
+.arbol{list-style:none;margin:0;padding:0}
+.arbol .arbol{padding-left:10px;border-left:2px solid var(--line2);margin-left:6px}
+.rama{margin:5px 0}
+.fila{display:flex;gap:4px;align-items:stretch}
+.nodo{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 8px;font-size:13px;display:flex;gap:7px;align-items:flex-start}
+.nodo.actual{border-color:var(--blue);background:var(--blue-s)}
+.nodo.raizn{font-weight:700;color:var(--ink2)}
 .nodo .ic{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
-.ic.bien{background:var(--green)}.ic.igual{background:#e0a03a}.ic.mal{background:var(--red)}.ic.duda{background:#94a3b8}
-.nodo small{display:block;color:var(--muted);font-size:12px}
-.mapa-pie{margin-top:8px;font-size:12px;color:var(--muted)}
+.ic.bien{background:var(--green)}.ic.igual{background:#e0a03a}.ic.mal{background:var(--red)}.ic.inicio{background:var(--navy)}.ic.calc{background:#94a3b8}
+.nodo small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.cmp,.plg{flex:none;width:28px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;color:var(--muted)}
+.cmp.on{background:var(--violet);border-color:var(--violet);color:#fff}
+.mapa-pie{margin:8px 0 0;font-size:12px;color:var(--muted)}
 /* Centro: tablero */
 .centro{display:flex;flex-direction:column;gap:8px;min-height:0}
 .momento{background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:10px 14px;font-size:14px;display:flex;align-items:center;gap:10px;min-height:46px}
 .momento b{font-size:15px}
-.momento .chip{margin-left:auto}
 .zona{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
 #tab{width:100%;height:100%;display:grid;place-items:center}
 #tab .tablero{position:relative;left:auto;top:auto;width:min(100cqw,100cqh);height:auto}
-.ayuda-tab{font-size:13px;color:var(--muted);text-align:center;min-height:20px}
+.pie-tab{min-height:38px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.cmds{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.cmds b{color:var(--ink2)}
+#tab .coord{display:none}   /* sin letras ni números: el usuario no piensa en casillas */
 .casilla.pista{box-shadow:inset 0 0 0 4px #f59e0b !important}
 .casilla.toque{box-shadow:inset 0 0 0 4px var(--violet) !important}
+.casilla.ataca{box-shadow:inset 0 0 0 4px var(--orange) !important}
+.casilla.defiende{box-shadow:inset 0 0 0 4px var(--green) !important}
 /* Derecha: la conversación que acompaña */
 .conv{flex:1;display:flex;flex-direction:column;padding:0;overflow:hidden}
 .conv h2{padding:14px 16px 0}
@@ -66,6 +80,7 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .m.entendi{background:var(--violet-s);border:1px solid #ddd0fb}
 .m.mpaso{border-left:4px solid var(--blue)}
 .m.porque{border-left:4px solid var(--green)}
+.m.alerta{border-left:4px solid var(--red)}
 .m.pensando{color:var(--muted);font-style:italic}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start}
 .chip{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:var(--blue-d);font-weight:600}
@@ -73,7 +88,7 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .chip.prim{background:var(--blue);border-color:var(--blue);color:#fff}
 .v3comp{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
 .v3comp th,.v3comp td{border-top:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
-.v3comp th{color:var(--muted);font-weight:600;width:28%}
+.v3comp th{color:var(--muted);font-weight:600;width:24%}
 .entrada{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 .entrada input{flex:1;border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
 .entrada button{border:0;background:var(--blue);color:#fff;border-radius:10px;padding:0 16px;font-weight:700}
@@ -83,323 +98,863 @@ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 <body>
 <header class="top">
   <div class="marca"><div class="logo" aria-hidden="true">♞&#xFE0E;</div><div><b>IAjedrez</b><small>Te acompaña a entender tu partida</small></div></div>
-  <div class="estado" id="estado" role="status"><i></i><span>Tu partida está analizada</span></div>
+  <div class="estado" id="estado" role="status"><i></i><span>Preparando…</span></div>
 </header>
 
 <main class="v3">
   <section class="v3col" aria-label="Tu partida">
     <div class="v3card"><h2>Tu partida en momentos</h2><div class="hitos" id="hitos"></div>
-      <button class="escala" id="escala" type="button">Ver cómo se ve una partida larga</button></div>
-    <div class="v3card mapa"><h2>Mapa de tus ideas</h2><div id="mapa"></div></div>
+      <button class="escala" id="otra" type="button">Revisar otra partida</button></div>
+    <div class="v3card mapa" id="mapa-card" hidden><div class="mapa-cab"><h2>Mapa de tus ideas</h2><button class="mini" id="deshacer" type="button" hidden>↶ Deshacer</button></div><div id="mapa"></div></div>
   </section>
 
   <section class="centro" aria-label="Tablero">
     <div class="momento" id="momento"></div>
     <div class="zona"><div id="tab"></div></div>
-    <div class="ayuda-tab" id="ayuda-tab"></div>
+    <div class="pie-tab" id="pie-tab"></div>
   </section>
 
   <section class="v3col" aria-label="IAjedrez te acompaña">
     <div class="v3card conv"><h2>IAjedrez te acompaña</h2>
       <div class="msgs" id="msgs" aria-live="polite"></div>
-      <form class="entrada" id="entrada"><input id="txt" autocomplete="off" placeholder="Escribe con tus palabras…" aria-label="Escribe con tus palabras"><button type="submit">Enviar</button></form>
+      <form class="entrada" id="entrada"><input id="txt" autocomplete="off" placeholder="Escribe con tus palabras o pega el link de tu partida…" aria-label="Escribe con tus palabras"><button type="submit">Enviar</button></form>
     </div>
   </section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="js/tablero.js?v=1216180000"></script>
+<script src="js/tablero.js?v=1216220000"></script>
+<script src="js/motor.js?v=1216220000"></script>
 <script>
 'use strict';
+// IAjedrez v3: funciona con cualquier partida. Se carga (ejemplo o link de Lichess), el motor la analiza,
+// los momentos y las tres tareas se arman solos a partir del análisis. Nada va escrito a mano para una partida.
 (function(){
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const espera = ms => new Promise(r => setTimeout(r, ms));
+const may = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const min = s => s ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 
-// ---------- La partida de ejemplo (juegas con blancas) ----------
-const PGN = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. c3 d5 5. exd5 Nxd5 6. O-O Be6 7. Bxd5 Bxd5 8. Qb3 Qd7 9. Qxb7 Rb8';
-const J = [];   // cada jugada: {from, to, antes, despues}
-(() => { const c = new Chess(); c.load_pgn(PGN); const h = c.history({verbose: true}); const t = new Chess();
-  for(const m of h){ const antes = t.fen(); t.move(m); J.push({from: m.from, to: m.to, antes, despues: t.fen()}); } })();
-const DAMA = 14;   // llevar la dama a la izquierda: el momento que se recorre completo
+const EJEMPLO = '[White "Tú"]\n[Black "Rival"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. c3 d5 5. exd5 Nxd5 6. O-O Be6 7. Bxd5 Bxd5 8. Qb3 Qd7 9. Qxb7 Rb8';
+const MAQUINA = /lichess ai|stockfish|computer|level \d|bot\b/i;
 
-// Hitos: la partida contada con palabras. Nada de «jugada 8».
-const HITOS = [
-  {i: 10, tipo: 'bien',  txt: 'Empezaste bien', sub: 'Sacaste tus piezas y pusiste tu rey a salvo'},
-  {i: 12, tipo: 'leve',  txt: 'Cambiaste tu alfil por su caballo', sub: 'Le diste al rival un alfil fuerte en el centro'},
-  {i: DAMA, tipo: 'grave', txt: 'Llevaste tu dama a la izquierda', sub: 'Quedó al alcance del alfil del rival'},
-  {i: 16, tipo: 'leve',  txt: 'Tu dama comió un peón', sub: 'La torre del rival salió a perseguirla'}
-];
-// Para buscar el momento por lo que la persona recuerda.
-const CLAVES = [
-  {h: 2, re: /dama|reina|izquierd|b3/},
-  {h: 1, re: /alfil|cambi/},
-  {h: 3, re: /com[ií]|pe[oó]n|torre/},
-  {h: 0, re: /inicio|empez|enroc|principio|apertura/}
-];
+// ---------- Palabras (sin notación) ----------
+const NOM = {k: 'rey', q: 'dama', r: 'torre', b: 'alfil', n: 'caballo', p: 'peón'};
+const ART = {k: 'el', q: 'la', r: 'la', b: 'el', n: 'el', p: 'el'};
+const UN = {p: 'un peón', n: 'un caballo', b: 'un alfil', r: 'una torre', q: 'la dama', k: 'el rey'};
+const VAL = {p: 1, n: 3, b: 3, r: 5, q: 9, k: 0};
+let YO = 'w';
+const RIV = () => YO === 'w' ? 'b' : 'w';
+const SG = () => YO === 'w' ? 1 : -1;            // el motor mide desde las blancas; SG lo pasa a tu punto de vista
+const de = (t, c) => c === YO ? 'tu ' + NOM[t] : `${ART[t]} ${NOM[t]} del rival`;
+const lista = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
+const col = sq => 'abcdefgh'.indexOf(sq[0]), fil = sq => +sq[1];
+// Hacia dónde va una pieza, mirado desde el lado de quien la mueve.
+function direccion(m){
+  let dx = col(m.to) - col(m.from), dy = fil(m.to) - fil(m.from);
+  if(m.color === 'b'){ dx = -dx; dy = -dy; }
+  const c = col(m.to), f = fil(m.to);
+  const centro = (c >= 2 && c <= 5 && f >= 3 && f <= 6) || (m.piece === 'r' && (c === 3 || c === 4));
+  return centro ? 'al centro' : dx < 0 ? 'a la izquierda' : dx > 0 ? 'a la derecha' : dy > 0 ? 'hacia adelante' : 'hacia atrás';
+}
+function ladoPeon(m){ const c = col(m.to), izq = m.color === 'w' ? c < 3 : c > 4, der = m.color === 'w' ? c > 4 : c < 3; return izq ? 'por la izquierda' : der ? 'por la derecha' : 'al centro'; }
+const enroque = m => m.flags.includes('k') || m.flags.includes('q');
+// Lo que hiciste tú, en pasado: «Llevaste tu dama a la izquierda».
+function fraseMia(m){
+  let s;
+  if(enroque(m)) s = 'Enrocaste';
+  else if(m.promotion) s = 'Coronaste un peón';
+  else if(m.captured) s = `Tu ${NOM[m.piece]} comió ${UN[m.captured]}`;
+  else if(m.piece === 'p') s = `Avanzaste un peón ${ladoPeon(m)}`;
+  else s = `Llevaste tu ${NOM[m.piece]} ${direccion(m)}`;
+  return s + (m.san.includes('#') ? ' y diste jaque mate' : m.san.includes('+') ? ' y diste jaque' : '');
+}
+// Lo que hizo el rival, en pasado: «el alfil del rival comió tu caballo».
+function fraseRival(m){
+  const p = de(m.piece, m.color);
+  if(enroque(m)) return 'el rival enrocó';
+  if(m.captured) return `${p} comió ${de(m.captured, YO)}`;
+  if(m.san.includes('+')) return `${p} te dio jaque`;
+  return m.piece === 'p' ? `el rival avanzó un peón ${ladoPeon(m)}` : `movió ${p} ${direccion(m)}`;
+}
+// Nombre de una idea que pruebas tú, en presente: «Tu torre al centro».
+function nombreIdea(m, padre){
+  let s;
+  if(m.captured) s = `${may(de(m.piece, YO))} come ${de(m.captured, RIV())}`;
+  else if(enroque(m)) s = 'Enrocas';
+  else if(m.piece === 'p') s = ladoPeon(m) === 'al centro' ? 'Peón al centro' : `Avanzas un peón ${ladoPeon(m)}`;
+  else s = `${may(de(m.piece, YO))} ${direccion(m)}`;
+  const iguales = padre.hijos.filter(h => h.nombre === s || h.nombre.startsWith(s + ' (')).length;
+  return iguales ? `${s} (${detalle(m)})` : s;
+}
 
-// Ideas con la respuesta preparada (en la app real la calcula el motor).
-const IDEAS = {
-  'f1e1': {nombre: 'Torre al centro', res: 'bien', resp: {from: 'f8', to: 'e7', txt: 'saca su alfil para enrocar'},
-           queda: 'Quedas casi igual y tu dama no corre peligro', porque: 'La torre presiona el peón del centro del rival y ninguna de tus piezas queda sin protección.'},
-  'd2d4': {nombre: 'Peón al centro', res: 'igual', resp: {from: 'e5', to: 'd4', txt: 'come tu peón con el suyo'},
-           queda: 'Después recuperas el peón con tu caballo', porque: 'Abres el centro para tus piezas; el rival gana tiempo, pero no gana material.'},
-  'd1b3': {nombre: 'Dama a la izquierda (la de tu partida)', res: 'mal', resp: {from: 'd5', to: 'b3', txt: 'podía comerse tu dama con el alfil'},
-           queda: 'Pierdes tu dama a cambio de un alfil', porque: 'Tu dama quedó en la diagonal del alfil y nadie la protegía.'}
-};
-// Tocar una pieza para preguntar por ella (DirectGPT: señalar en vez de describir).
-const PIEZAS = {
-  d5: 'Es el <b>alfil del rival</b>. Desde el centro apunta en diagonal hacia tu dama.',
-  b3: 'Es <b>tu dama</b>. Ataca un peón del rival, pero quedó en la diagonal del alfil y nadie la protege.',
-  c6: 'Es el <b>caballo del rival</b>. Defiende su peón del centro.',
-  f3: 'Es <b>tu caballo</b>. Ataca el peón del centro del rival.',
-  b7: 'Es un <b>peón del rival</b> que tu dama puede comer… pero antes mira quién ataca a tu dama.'
-};
+function detalle(m){
+  const r = m.color === 'w' ? fil(m.to) : 9 - fil(m.to), c = m.color === 'w' ? col(m.to) : 7 - col(m.to);
+  const lado = c >= 4 ? 'del lado del rey' : 'del lado de la dama';
+  return (r <= 2 ? 'atrás' : r <= 4 ? 'en tu mitad' : r <= 6 ? 'en la mitad del rival' : 'hasta el fondo') + ', ' + lado;
+}
+function nombreInf(m){
+  if(m.captured) return `comer ${de(m.captured, RIV())} con ${de(m.piece, YO)}`;
+  if(enroque(m)) return 'enrocar';
+  if(m.piece === 'p') return `avanzar un peón ${ladoPeon(m)}`;
+  return `llevar ${de(m.piece, YO)} ${direccion(m)}`;
+}
+// ---------- Lo que se ve en el tablero (sirve para cualquier posición) ----------
+function conTurno(fen, color){ const p = fen.split(' '); p[1] = color; p[3] = '-'; const c = new Chess(); return c.load(p.join(' ')) ? c : null; }
+function ataques(fen, sq){
+  const p = new Chess(fen).get(sq); if(!p) return [];
+  const c = conTurno(fen, p.color === 'w' ? 'b' : 'w');
+  return c ? c.moves({verbose: true}).filter(m => m.to === sq) : [];
+}
+function defensas(fen, sq){
+  const p = new Chess(fen).get(sq); if(!p) return [];
+  const c = conTurno(fen, p.color); if(!c) return [];
+  c.remove(sq); c.put({type: 'n', color: p.color === 'w' ? 'b' : 'w'}, sq);
+  return c.moves({verbose: true}).filter(m => m.to === sq);
+}
+function movimientos(fen, sq){ const p = new Chess(fen).get(sq); const c = p && conTurno(fen, p.color); return c ? c.moves({square: sq, verbose: true}) : []; }
+function jugadaUci(fen, uci){ if(!uci || uci.length < 4) return null; const t = new Chess(fen); return t.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q'}); }
+function entre(a, b){   // casillas en línea entre a y b (sin contarlas)
+  const dx = Math.sign(col(b) - col(a)), dy = Math.sign(fil(b) - fil(a)), r = [];
+  if(!(col(a) === col(b) || fil(a) === fil(b) || Math.abs(col(b) - col(a)) === Math.abs(fil(b) - fil(a)))) return r;
+  let c = col(a) + dx, f = fil(a) + dy;
+  while(c !== col(b) || f !== fil(b)){ r.push('abcdefgh'[c] + f); c += dx; f += dy; }
+  return r;
+}
+function material(fen, color){ let s = 0; for(const fila of new Chess(fen).board()) for(const p of fila) if(p && p.color === color) s += VAL[p.type]; return s; }
+// Cuánto material pierdes si el rival sigue la mejor línea unas jugadas.
+function perdidaLinea(fen, pv, n = 6){
+  const t = new Chess(fen), d0 = material(fen, YO) - material(fen, RIV());
+  for(const u of (pv || []).slice(0, n)){ if(!t.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q'})) break; }
+  return d0 - (material(t.fen(), YO) - material(t.fen(), RIV()));
+}
+const queMaterial = d => d >= 9 ? 'tu dama' : d >= 5 ? 'una torre' : d >= 3 ? 'una pieza' : 'un peón';
+
+// ---------- Motor ----------
+const PROF = 12;
+let motor = null;
+try{ motor = IAJ.motor(); }catch(e){ console.warn('Sin motor', e); }
+const evaluar = fen => motor ? motor.evaluar(fen, PROF) : Promise.reject(new Error('sin motor'));
+const ganar = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp)))) - 1);
+function comoQuedas(cpYo){
+  if(cpYo >= 250) return 'Vas ganando'; if(cpYo >= 80) return 'Vas un poco mejor';
+  if(cpYo > -80) return 'Está parejo'; if(cpYo > -250) return 'Vas un poco peor'; return 'Vas perdiendo';
+}
+
+// ---------- La partida ----------
+let J = [], EV = [], HITOS = [], INFO = {}, LISTO = false, PEND = null, GEN = 0;
+function leerPGN(pgn){
+  const c = new Chess();
+  // Pegado en una sola línea: los encabezados [ ... ] van cada uno en su línea y una línea vacía antes de las jugadas.
+  pgn = String(pgn).replace(/\]\s*(?=\[)/g, ']\n').replace(/\]\s*(?=[^\[\s])/, ']\n\n');
+  if(!c.load_pgn(pgn, {sloppy: true})) throw new Error('No pude leer esa partida.');
+  const h = c.header();
+  if((h.Variant && h.Variant !== 'Standard') || h.FEN) throw new Error('Esa partida no empieza desde la posición normal del ajedrez.');
+  const t = new Chess(), jug = [];
+  for(const m of c.history({verbose: true})){ const antes = t.fen(); const mv = t.move(m); jug.push({...mv, antes, despues: t.fen()}); }
+  if(jug.length < 6) throw new Error('Esa partida es muy corta para revisarla.');
+  return {jug, h};
+}
+// Minuto de la partida en que se hizo cada jugada, si el PGN trae los relojes ([%clk ...] de Lichess).
+function leerRelojes(pgn, h){
+  const cl = [...String(pgn).matchAll(/\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map(m => +m[1] * 3600 + +m[2] * 60 + +m[3]);
+  if(cl.length !== J.length) return null;
+  const tc = (h.TimeControl || '').match(/^(\d+)\+(\d+)$/);
+  const base = tc ? [+tc[1], +tc[1]] : [cl[0], cl.length > 1 ? cl[1] : cl[0]], inc = tc ? +tc[2] : 0;
+  const usado = [0, 0], n = [0, 0];
+  return cl.map((c, i) => { const k = i % 2; n[k]++; usado[k] = Math.max(0, base[k] + inc * n[k] - c); return Math.round((usado[0] + usado[1]) / 60); });
+}
+const minuto = i => INFO.reloj ? INFO.reloj[i] : null;
+function claveEV(){ let x = 0; for(const ch of J.map(j => j.from + j.to).join('')) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return 'iaj-v3-ev' + PROF + '-' + J.length + '-' + x; }
+// Si mientras tanto se carga otra partida, este análisis se cancela (gen cambia).
+async function analizar(gen){
+  const clave = claveEV();
+  try{ const g = JSON.parse(localStorage.getItem(clave) || 'null'); if(g && g.length === J.length + 1){ EV = g; return; } }catch(e){}
+  const fens = [J[0].antes, ...J.map(j => j.despues)], ev = [];
+  for(let k = 0; k < fens.length; k++){
+    if(gen !== GEN) throw new Error('cancelada');
+    ocupado(`Analizando tu partida con el motor… ${k} de ${fens.length - 1}`);
+    ev.push(await evaluar(fens[k]));
+  }
+  if(gen !== GEN) throw new Error('cancelada');
+  EV = ev;
+  try{ localStorage.setItem(clave, JSON.stringify(EV)); }catch(e){}
+}
+// Un momento por cada jugada tuya que perdió ventaja, con su texto armado desde el análisis.
+function armarHito(i, tipo, caida){
+  const j = J[i], a = EV[i], d = EV[i + 1];
+  const resp = jugadaUci(j.despues, d.mejor), mejor = jugadaUci(j.antes, a.mejor);
+  let clase, sub;
+  if(d.mate !== null && d.mate !== undefined && SG() * d.mate < 0 && resp){ clase = 'mate'; sub = 'El rival podía darte jaque mate'; }
+  else if(resp && j.captured && resp.to === j.to){ clase = 'cambio'; const p = perdidaLinea(j.despues, d.pv);
+    sub = p >= 1 ? `Después del cambio perdías ${queMaterial(p)}` : `${may(de(resp.piece, RIV()))} recuperaba y el rival quedó mejor`; }
+  else if(resp && resp.captured && VAL[resp.captured] >= 1){ clase = 'come'; sub = `${may(de(resp.piece, RIV()))} podía comerse ${de(resp.captured, YO)}`; }
+  else if(mejor && mejor.captured && VAL[mejor.captured] >= 3 && !j.captured){ clase = 'perdiste'; sub = `Podías comerte ${de(mejor.captured, RIV())}`; }
+  else if(resp && resp.san.includes('+')){ clase = 'jaque'; sub = `${may(de(resp.piece, RIV()))} podía darte jaque`; }
+  else { clase = 'otra'; const p = perdidaLinea(j.despues, d.pv); sub = p >= 1 ? `En pocas jugadas perdías ${queMaterial(p)}` : 'El rival quedó con mejor posición'; }
+  const txt = clase === 'cambio' ? `Cambiaste tu ${NOM[j.piece]} por su ${NOM[j.captured]}` : fraseMia(j);
+  return {i, tipo, caida, clase, txt, sub, resp, mejor};
+}
+function generarHitos(){
+  const H = [];
+  J.forEach((j, i) => {
+    if(j.color !== YO || !EV[i] || !EV[i + 1]) return;
+    const caida = ganar(SG() * EV[i].cp) - ganar(SG() * EV[i + 1].cp);
+    const tipo = caida >= 20 ? 'grave' : caida >= 10 && i >= 10 ? 'leve' : null;
+    if(!tipo || EV[i].mejor === j.from + j.to + (j.promotion || '')) return;
+    H.push(armarHito(i, tipo, caida));
+  });
+  const primero = H.length ? H[0].i : J.length;
+  const mias = J.map((j, i) => ({j, i})).filter(x => x.j.color === YO && x.i < primero);
+  if(mias.length >= 3){
+    const enroco = mias.some(x => enroque(x.j));
+    H.unshift({i: mias[mias.length - 1].i, tipo: 'bien', clase: 'bien', caida: 0,
+      txt: H.length ? 'Empezaste bien' : 'Jugaste bien toda la partida',
+      sub: enroco ? 'Sacaste tus piezas y pusiste tu rey a salvo' : 'Ninguna de tus jugadas perdió ventaja'});
+  }
+  return H;
+}
+const errores = () => HITOS.map((h, k) => ({h, k})).filter(x => x.h.tipo !== 'bien');
 
 // ---------- Estado ----------
-const S = {fase: 'inicio', fen: J[J.length - 1].despues, flechas: [], ultima: null, hito: -1, intentos: 0,
-           sel: null, ideas: [], elegidas: [], larga: false, aprendido: ''};
+const S = {};
+function reiniciar(){
+  Object.assign(S, {fase: 'inicio', fen: J.length ? J[J.length - 1].despues : new Chess().fen(), flechas: [], ultima: null, hito: -1, intentos: 0, candidatas: new Set(),
+    sel: null, pieza: null, destinosVer: [], marcas: [], arbol: null, actual: null, cmp: [], nId: 0, adivina: null, adivinadas: 0,
+    ultimoNodo: null, correcto: null, piePensar: ''});
+  for(const k of Object.keys(M2)) delete M2[k];
+}
+const M2 = {};
 const tab = IAJ.tablero.crear($('tab'), alClic);
+const H = () => HITOS[S.hito];
+const piezaH = () => NOM[J[H().i].piece];
 
 function dibujar(){
   const t = new Chess(S.fen), probando = S.fase === 'probar';
-  tab.dibujar({fen: S.fen, orient: 'w', flechas: S.flechas, ultima: S.ultima, sel: S.sel, interactivo: true,
-    destinos: probando && S.sel ? t.moves({square: S.sel, verbose: true}).map(m => m.to) : [], turno: t.turn(),
-    jaque: t.in_check() ? t.turn() : null});
+  const destinos = probando && S.sel ? t.moves({square: S.sel, verbose: true}).map(m => m.to) : S.destinosVer;
+  tab.dibujar({fen: S.fen, orient: YO, flechas: S.flechas, ultima: S.ultima, sel: S.sel || S.pieza, interactivo: true,
+    destinos, turno: t.turn(), jaque: t.in_check() ? t.turn() : null});
   document.querySelectorAll('#tab .pieza').forEach(sp => {
     const L = {'♚':'K','♛':'Q','♜':'R','♝':'B','♞':'N','♟':'P'}[sp.textContent.trim()[0]];
     if(L) sp.classList.add('pz', (sp.classList.contains('w') ? 'w' : 'b') + L);
   });
-  (S.marcas || []).forEach(([sq, cls]) => { const b = document.querySelector(`#tab [data-sq="${sq}"]`); if(b) b.classList.add(cls); });
-  $('ayuda-tab').textContent = {pensar: 'Toca en el tablero la pieza que crees', probar: 'Toca una de tus piezas y luego a dónde la mueves'}[S.fase]
-    || 'Toca cualquier pieza para preguntar por ella';
+  S.marcas.forEach(([sq, cls]) => { const b = document.querySelector(`#tab [data-sq="${sq}"]`); if(b) b.classList.add(cls); });
+  pintarPie();
+}
+// Barra de preguntas reutilizables (DirectGPT): aparece al tocar una pieza.
+function pintarPie(){
+  const pie = $('pie-tab');
+  if(S.fase === 'pensar'){ pie.textContent = S.piePensar; return; }
+  if(S.fase === 'adivinar'){ pie.textContent = 'Toca la pieza del rival que crees que se moverá'; return; }
+  if(S.fase === 'adivinarMejor'){ pie.textContent = `Toca la pieza que moverías tú en lugar de tu ${piezaH()}`; return; }
+  if(S.pieza){
+    const p = new Chess(S.fen).get(S.pieza);
+    if(p){
+      pie.innerHTML = `<div class="cmds"><b>${esc(may(de(p.type, p.color)))}:</b>
+        <button class="chip" data-cmd="hace">¿Qué hace?</button><button class="chip" data-cmd="ataca">¿Quién la ataca?</button><button class="chip" data-cmd="va">¿A dónde puede ir?</button>
+        ${S.fase === 'probar' && p.color === YO ? '<span>· o toca a dónde moverla</span>' : ''}</div>`;
+      return;
+    }
+  }
+  pie.textContent = S.fase === 'probar' ? 'Toca una de tus piezas y luego a dónde moverla. Toca cualquier pieza para preguntar por ella.'
+    : LISTO ? 'Toca cualquier pieza para preguntar por ella' : '';
 }
 function pintarMomento(){
-  const h = HITOS[S.hito];
-  $('momento').innerHTML = S.fase === 'probar' ? '<span>Estás <b>antes de mover tu dama</b>, probando tus ideas</span>'
-    : h ? `<span class="hpto p-${h.tipo}" style="width:11px;height:11px;border-radius:50%;display:inline-block"></span><span><b>${esc(h.txt)}</b> · ${esc(h.sub)}</span>`
-    : '<span>Así terminó tu partida</span>';
+  const h = H();
+  const antesDe = h ? `antes de mover tu ${piezaH()}` : '';
+  $('momento').innerHTML = !LISTO ? '<span>Revisando tu partida…</span>'
+    : S.fase === 'adivinarMejor' || S.fase === 'mejor' ? `<span>Buscando <b>una jugada mejor</b> · ${esc(antesDe)}</span>`
+    : S.fase === 'probar' || S.fase === 'adivinar' ? `<span>Estás <b>probando tus ideas</b> · ${esc(S.actual === S.arbol ? antesDe : 'siguiendo una de tus ideas')}</span>`
+    : h ? `<span class="hpto p-${h.tipo}"></span><span><b>${esc(h.txt)}</b> · ${esc(h.sub)}</span>` : '<span>Así terminó tu partida</span>';
 }
+// Escalabilidad: con muchos momentos, se ven primero los más importantes y el resto queda plegado.
 function pintarHitos(){
-  const btn = (h, k) => `<button class="hito ${S.hito === k ? 'on' : ''}" data-hito="${k}"><span class="hpto p-${h.tipo}"></span><span>${esc(h.txt)}<small>${esc(h.sub)}</small></span></button>`;
-  $('hitos').innerHTML = S.larga ? `
-    <p class="mapa-vacio" style="margin:0 0 4px">Ejemplo: partida de 52 jugadas. Primero lo importante; el resto, plegado.</p>
-    ${btn(HITOS[2], 2)}${btn({tipo: 'grave', txt: 'Dejaste tu torre sin defensa', sub: 'El rival ganó una pieza'}, 9)}
-    <details class="grupo"><summary>Inicio · 3 momentos sin problemas</summary>${btn(HITOS[0], 0)}${btn(HITOS[1], 1)}</details>
-    <details class="grupo"><summary>Final · 4 momentos más</summary><p style="margin:6px 0 0">Se abren solo si los pides.</p></details>`
-    : HITOS.map(btn).join('');
-  $('escala').textContent = S.larga ? 'Volver a mi partida' : 'Ver cómo se ve una partida larga';
+  if(!LISTO){ $('hitos').innerHTML = '<p class="mapa-vacio">El motor está revisando tu partida. En unos segundos aparecen aquí sus momentos.</p>'; return; }
+  const cand = S.candidatas || new Set();
+  const btn = (h, k) => `<button class="hito ${S.hito === k ? 'on' : ''} ${cand.has(k) && S.hito !== k ? 'cand' : ''}" data-hito="${k}"><span class="hpto p-${h.tipo}"></span><span>${esc(h.txt)}<small>${esc(h.sub)}${h.tipo !== 'bien' && minuto(h.i) !== null ? (minuto(h.i) < 1 ? ' · en el primer minuto' : ` · hacia el minuto ${minuto(h.i)}`) : ''}</small></span></button>`;
+  const errs = errores();
+  const top = new Set(errs.slice().sort((a, b) => b.h.caida - a.h.caida).slice(0, 5).map(x => x.k));
+  if(S.hito >= 0) top.add(S.hito);
+  cand.forEach(k => top.add(k));
+  const vis = HITOS.map((h, k) => ({h, k})).filter(x => x.h.tipo === 'bien' || top.has(x.k));
+  const resto = HITOS.map((h, k) => ({h, k})).filter(x => !vis.includes(x) && !vis.some(v => v.k === x.k));
+  $('hitos').innerHTML = (errs.length ? '' : '<p class="mapa-vacio" style="margin:0 0 6px">No encontré errores tuyos en esta partida.</p>')
+    + vis.map(x => btn(x.h, x.k)).join('')
+    + (resto.length ? `<details class="grupo"><summary>${resto.length} momento${resto.length > 1 ? 's' : ''} menos importante${resto.length > 1 ? 's' : ''}</summary>${resto.map(x => btn(x.h, x.k)).join('')}</details>` : '');
+}
+const ICON = {bien: '✓', igual: '≈', mal: '✗', inicio: '●', calc: '…'};
+function htmlNodo(n){
+  const hijos = n.hijos.length ? `<ul class="arbol" ${n.plegado ? 'hidden' : ''}>${n.hijos.map(htmlNodo).join('')}</ul>` : '';
+  const raiz = n === S.arbol;
+  return `<li class="rama"><div class="fila">
+    ${n.hijos.length ? `<button class="plg" data-plg="${n.id}" aria-label="${n.plegado ? 'Abrir' : 'Plegar'} esta rama">${n.plegado ? '▸' : '▾'}</button>` : ''}
+    <button class="nodo ${raiz ? 'raizn' : ''} ${S.actual === n ? 'actual' : ''}" data-nodo="${n.id}"><span class="ic ${raiz ? 'inicio' : n.res}">${ICON[raiz ? 'inicio' : n.res]}</span>
+      <span>${esc(n.nombre)}${n.rival ? `<small>${esc(may(n.rival))}</small>` : ''}${n.plegado ? `<small>${n.hijos.length} idea${n.hijos.length > 1 ? 's' : ''} más adentro</small>` : ''}</span></button>
+    ${raiz || n.res === 'calc' ? '' : `<button class="cmp ${S.cmp.includes(n) ? 'on' : ''}" data-cmp="${n.id}" aria-label="Elegir para comparar" title="Elegir para comparar">⇄</button>`}
+  </div>${hijos}</li>`;
 }
 function pintarMapa(){
-  if(!S.ideas.length){ $('mapa').innerHTML = '<p class="mapa-vacio">Aquí se guarda cada jugada que pruebes, para que veas a dónde te lleva y las compares.</p>'; return; }
-  const ICON = {bien: '✓', igual: '≈', mal: '✗', duda: '?'};
-  $('mapa').innerHTML = `<div class="raiz">Antes de mover tu dama…</div><ul class="arbol">${S.ideas.map((d, k) => `
-    <li class="rama"><button class="nodo ${S.elegidas.includes(k) ? 'elegida' : ''}" data-idea="${k}"><span class="ic ${d.res}">${ICON[d.res]}</span>
-      <span>${esc(d.nombre)}<small>${d.resp ? 'el rival ' + esc(d.resp.txt) : 'respuesta no preparada en el prototipo'}</small></span></button></li>`).join('')}</ul>
-    <p class="mapa-pie">${S.ideas.length > 1 ? 'Toca dos ideas para compararlas.' : 'Prueba otra idea para comparar.'}</p>`;
+  $('mapa-card').hidden = !S.arbol;   // el mapa aparece recién cuando el usuario prueba su primera idea
+  $('deshacer').hidden = !S.arbol || !S.ultimoNodo;
+  if(!S.arbol){ $('mapa').innerHTML = ''; return; }
+  $('mapa').innerHTML = `<ul class="arbol">${htmlNodo(S.arbol)}</ul>
+    <p class="mapa-pie">Toca una idea para volver a ella y seguir desde ahí. Toca ⇄ en dos ideas para compararlas.</p>`;
 }
 function todo(){ dibujar(); pintarMomento(); pintarHitos(); pintarMapa(); }
 
 // ---------- Conversación ----------
-function decir(de, html, extra = {}){
+function decir(quien, html, extra = {}){
   const d = document.createElement('div');
-  d.className = `m ${de} ${extra.cls || ''}`;
+  d.className = `m ${quien} ${extra.cls || ''}`;
   d.innerHTML = (extra.et ? `<span class="et">${esc(extra.et)}</span>` : '') + html;
   $('msgs').append(d);
   if(extra.chips){ const c = document.createElement('div'); c.className = 'chips';
-    c.innerHTML = extra.chips.map(([t, acc, prim]) => `<button class="chip ${prim ? 'prim' : ''}" data-acc="${acc}">${esc(t)}</button>`).join('');
+    c.innerHTML = extra.chips.map(([t, acc, prim]) => `<button class="chip ${prim ? 'prim' : ''}" data-acc="${esc(acc)}">${esc(t)}</button>`).join('');
     $('msgs').append(c); }
   $('msgs').scrollTop = $('msgs').scrollHeight;
   return d;
 }
 const quitarChips = () => document.querySelectorAll('#msgs .chips').forEach(c => c.remove());
-async function pensar(txt, ms = 900){
-  $('estado').classList.add('ocupado'); $('estado').lastElementChild.textContent = txt;
-  const d = decir('ia', esc(txt), {cls: 'pensando'});
-  await espera(ms); d.remove();
-  $('estado').classList.remove('ocupado'); $('estado').lastElementChild.textContent = 'Tu partida está analizada';
-}
+function ocupado(txt){ $('estado').classList.toggle('ocupado', !!txt); $('estado').lastElementChild.textContent = txt || (LISTO ? 'Tu partida está analizada' : 'Preparando…'); }
+async function pensar(txt, ms = 800){ ocupado(txt); const d = decir('ia', esc(txt), {cls: 'pensando'}); await espera(ms); d.remove(); ocupado(''); }
+function limpiarTablero(){ S.sel = null; S.pieza = null; S.destinosVer = []; S.marcas = []; }
+const chipsErrores = () => errores().sort((a, b) => b.h.caida - a.h.caida).slice(0, 4).map(x => [x.h.txt, 'hito:' + x.k]);
 
-function verHito(k, flecha = true){
+function verHito(k){
   S.hito = k; const j = J[HITOS[k].i];
-  S.fen = j.despues; S.ultima = j; S.flechas = flecha ? [{from: j.from, to: j.to, tipo: 'jugada'}] : []; S.marcas = [];
+  S.fen = j.despues; S.ultima = j; S.flechas = [{from: j.from, to: j.to, tipo: 'jugada'}]; limpiarTablero();
   todo();
 }
 
-// 1. Recordar el momento con sus palabras
-function inicio(){
-  decir('ia', 'Hola. Vamos a entender tu partida <b>juntos</b>.<br>¿Qué momento quieres revisar? Cuéntamelo con tus palabras, por ejemplo <i>«cuando moví la dama»</i>, o toca un momento a la izquierda.',
-    {chips: [['Cuando moví la dama', 'di:cuando moví la dama'], ['Donde perdí', 'di:donde perdí']]});
-  todo();
+// ---------- 0. Cargar y analizar la partida ----------
+async function usarPartida(pgn, {fuente, id = null, color = null}){
+  let datos;
+  try{ datos = leerPGN(pgn); }catch(e){ decir('ia', esc(e.message), {cls: 'alerta'}); return; }
+  const {jug, h} = datos;
+  let yo = color;
+  if(!yo){ if(MAQUINA.test(h.Black || '')) yo = 'w'; else if(MAQUINA.test(h.White || '')) yo = 'b'; }
+  if(!yo){ PEND = {pgn, fuente, id};
+    decir('ia', '¿Con qué color jugaste tú?', {chips: [[`Blancas (${h.White || '?'})`, 'color:w'], [`Negras (${h.Black || '?'})`, 'color:b']]}); return; }
+  const gen = ++GEN;
+  $('msgs').innerHTML = '';   // partida nueva: la conversación empieza de cero
+  LISTO = false; J = jug; YO = yo; EV = []; HITOS = [];
+  INFO = {fuente, id, rival: (yo === 'w' ? h.Black : h.White) || 'tu rival'};
+  INFO.reloj = leerRelojes(pgn, h);
+  reiniciar(); todo();
+  const aviso = decir('ia', `Estoy revisando tu partida con el motor${fuente === 'Lichess' ? ` contra <b>${esc(INFO.rival)}</b>` : ''}. Arriba ves cuánto falta.`, {cls: 'pensando'});
+  try{ await analizar(gen); }catch(e){ if(e.message === 'cancelada') return; console.warn(e); aviso.remove(); ocupado(''); decir('ia', 'No pude encender el motor. Recarga la página con Ctrl + F5.', {cls: 'alerta'}); return; }
+  aviso.remove();
+  HITOS = generarHitos(); LISTO = true; ocupado(''); todo();
+  const errs = errores(), graves = errs.filter(x => x.h.tipo === 'grave').length;
+  const peor = errs.slice().sort((a, b) => b.h.caida - a.h.caida)[0];
+  const sugerencia = peor ? [`Cuando moví ${ART[J[peor.h.i].piece]} ${NOM[J[peor.h.i].piece]}`, `di:cuando moví ${ART[J[peor.h.i].piece]} ${NOM[J[peor.h.i].piece]}`] : null;
+  decir('ia', 'A la izquierda están <b>los momentos de tu partida</b>. En el centro, <b>el tablero</b>: toca cualquier pieza para preguntar por ella. Y aquí <b>te acompaño paso a paso</b>.', {et: 'Antes de empezar'});
+  decir('ia', (fuente === 'ejemplo' ? 'Hola. Vamos a entender tu partida <b>juntos</b>.' : 'Listo, ya revisé tu partida.')
+    + (errs.length ? ` Encontré ${errs.length === 1 ? 'un momento' : errs.length + ' momentos'} donde perdiste ventaja${graves ? ` (${graves} grave${graves > 1 ? 's' : ''})` : ''}.` : ' No encontré errores tuyos: ¡jugaste bien!')
+    + '<br>¿Qué momento quieres revisar? Cuéntamelo con tus palabras o toca uno a la izquierda.',
+    {chips: [sugerencia, peor ? ['Donde perdí', 'di:donde perdí'] : null].filter(Boolean)});
+  if(fuente === 'ejemplo') decir('ia', 'Es una partida de ejemplo. Para revisar la tuya, <b>pega aquí el link de Lichess</b>.');
+}
+const RE_LICHESS = /lichess\.org\/(?:game\/(?:export\/)?)?([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(white|black))?/;
+async function cargarLichess(txt){
+  const m = txt.match(RE_LICHESS); if(!m) return;
+  quitarChips(); ocupado('Trayendo tu partida de Lichess…');
+  const d = decir('ia', 'Trayendo tu partida de Lichess…', {cls: 'pensando'});
+  let pgn;
+  try{
+    const r = await fetch(`https://lichess.org/game/export/${m[1]}?clocks=true&evals=false&literate=false`, {headers: {Accept: 'application/x-chess-pgn'}});
+    if(!r.ok) throw new Error(r.status === 404 ? 'No encontré esa partida en Lichess. Revisa el link.' : 'Lichess no respondió. Prueba otra vez en un rato.');
+    pgn = await r.text();
+  }catch(e){ d.remove(); ocupado(''); decir('ia', esc(e.message.startsWith('No') || e.message.startsWith('Lichess') ? e.message : 'No pude conectarme con Lichess. Revisa tu internet.'), {cls: 'alerta'}); return; }
+  d.remove(); ocupado('');
+  await usarPartida(pgn, {fuente: 'Lichess', id: m[1], color: m[2] ? m[2][0] : null});
+}
+
+// ---------- Tarea 1 · Elegir el error y entender por qué ----------
+const PZ = [['q', /dama|reina/], ['r', /torre/], ['b', /alfil/], ['n', /caballo/], ['p', /pe[oó]n/], ['k', /\brey\b/]];
+const piezaEn = s => (PZ.find(([, re]) => re.test(s || '')) || [])[0];
+// «en los primeros 10 minutos», «en el minuto 15», «entre el 5 y el 10», «los últimos 5 minutos»
+function rangoMinutos(low){
+  let m;
+  if((m = low.match(/primer[oa]s?\s+(\d+)\s*min/))) return [0, +m[1]];
+  if((m = low.match(/[uú]ltim[oa]s?\s+(\d+)\s*min/))) return ['ult', +m[1]];
+  if((m = low.match(/entre\s+(?:el\s+)?(?:minuto\s+)?(\d+)\s+y\s+(?:el\s+)?(\d+)/))) return [+m[1], +m[2]];
+  if((m = low.match(/minuto\s+(\d+)/)) || (m = low.match(/(\d+)\s*min/))) return [Math.max(0, +m[1] - 3), +m[1] + 3];
+  return null;
+}
+// «al principio», «a la mitad», «al final»: la partida en tres partes
+function tercio(low){
+  if(/principio|inicio|empec|empez|apertura|comienzo/.test(low)) return 0;
+  if(/mitad|medio/.test(low)) return 1;
+  if(/final|termin|[uú]ltim/.test(low)) return 2;
+  return null;
+}
+// ¿Tu jugada comió o atacó una pieza de ese tipo? («el ataque de mi alfil contra su torre»)
+function atacaA(i, tipo){
+  const j = J[i];
+  return j.captured === tipo || movimientos(j.despues, j.to).some(m => m.captured === tipo);
 }
 async function buscarMomento(txt){
   quitarChips();
   await pensar('Buscando ese momento en tu partida…');
   const low = txt.toLowerCase();
-  const c = CLAVES.find(x => x.re.test(low)) || (/perd|peor|grave|error/.test(low) ? {h: 2} : null);
-  if(!c){
-    decir('ia', 'No estoy seguro de qué momento es. ¿Fue alguno de estos?', {cls: 'entendi', et: 'No te entendí del todo',
-      chips: HITOS.map((h, k) => [h.txt, 'hito:' + k])});
+  const partes = low.split(/\bcontra\b/), contra = partes.length > 1 ? piezaEn(partes[1]) : null, pz = piezaEn(partes[0]);
+  let c = errores(), filtro = false;
+  const perdi = /perd|me comi|regal|peor|grave|error|mal\b/.test(low);
+  const rango = rangoMinutos(low), t3 = rango ? null : tercio(low);
+  if(rango){
+    if(!INFO.reloj){
+      decir('ia', 'Esta partida no guarda los minutos. ¿Fue al principio, a la mitad o al final?', {cls: 'entendi', et: 'Necesito un dato más',
+        chips: [['Al principio', 'di:fue al principio'], ['A la mitad', 'di:fue a la mitad'], ['Al final', 'di:fue al final']]});
+      return;
+    }
+    let [a, b] = rango; if(a === 'ult'){ const tot = minuto(J.length - 1); a = tot - b; b = tot + 1; }
+    c = c.filter(e => minuto(e.h.i) >= a && minuto(e.h.i) <= b); filtro = true;
+  }
+  if(t3 !== null && c.length){
+    // la partida en tres partes; si en esa parte no hay errores, el más cercano a ella
+    const x = c.filter(e => Math.min(2, Math.floor(3 * e.h.i / J.length)) === t3);
+    const centro = [0, J.length / 2, J.length][t3];
+    c = x.length ? x : [c.reduce((a, b) => Math.abs(b.h.i - centro) < Math.abs(a.h.i - centro) ? b : a)];
+    filtro = true;
+  }
+  if(contra){ c = c.filter(e => atacaA(e.h.i, contra) && (!pz || J[e.h.i].piece === pz)); filtro = true; }
+  else if(pz && perdi && c.some(e => e.h.resp && e.h.resp.captured === pz)){ c = c.filter(e => e.h.resp && e.h.resp.captured === pz); filtro = true; }
+  else if(pz && perdi && c.some(e => J[e.h.i + 1] && J[e.h.i + 1].captured === pz)){ c = c.filter(e => J[e.h.i + 1] && J[e.h.i + 1].captured === pz); filtro = true; }
+  else if(pz){ c = c.filter(e => J[e.h.i].piece === pz); filtro = true; }
+  if(/enroc/.test(low)){ c = c.filter(e => enroque(J[e.h.i])); filtro = true; }
+  if(/\bcom[ií]\b|comer|captur/.test(low) && !perdi && !contra){ c = c.filter(e => J[e.h.i].captured); filtro = true; }
+  if(perdi) filtro = true;
+  if(!filtro || !c.length){
+    S.candidatas = new Set(); pintarHitos();
+    decir('ia', filtro ? 'No encontré un error tuyo así. ¿Fue alguno de estos?' : 'No estoy seguro de qué momento es. ¿Fue alguno de estos?',
+      {cls: 'entendi', et: 'No te entendí del todo', chips: chipsErrores()});
     return;
   }
-  proponer(c.h);
+  // Si hay varios, se marcan todos a la izquierda y se propone el más importante; «No, fue otro» muestra los demás.
+  c.sort((a, b) => b.h.caida - a.h.caida);
+  proponer(c[0].k, c.slice(1, 5));
 }
-function proponer(k){
-  verHito(k);
-  const h = HITOS[k];
-  decir('ia', `Hablas de cuando <b>${esc(h.txt.toLowerCase())}</b>. Te lo muestro en el tablero con una flecha. ¿Es este momento?`,
+function proponer(k, otros = []){
+  quitarChips(); S.fase = 'inicio'; S.alternativas = otros; S.candidatas = new Set(otros.length ? [k, ...otros.map(e => e.k)] : []); verHito(k);
+  decir('ia', `Hablas de cuando <b>${esc(min(HITOS[k].txt))}</b>${otros.length ? ` (encontré ${otros.length + 1} momentos así, marcados a la izquierda; este es el más importante)` : ''}. Te lo muestro en el tablero con una flecha. ¿Es este momento?`,
     {cls: 'entendi', et: 'Entendí esto', chips: [['Sí, es este', 'si:' + k, true], ['No, fue otro', 'no']]});
 }
 function otroMomento(){
   quitarChips();
-  decir('ia', '¿Me lo cuentas de otra forma? Por ejemplo, qué pieza moviste o qué pasó después. O elige uno:',
-    {chips: HITOS.map((h, k) => [h.txt, 'hito:' + k])});
-}
-
-// 2. Pensar antes de que le expliquen
-function confirmar(k){
-  quitarChips();
-  if(k !== 2){
-    decir('ia', 'En este prototipo el recorrido completo está preparado para el momento de tu dama. ¿Vamos a ese?', {chips: [['Sí, vamos', 'si:2', true]]});
-    return;
+  if(S.alternativas && S.alternativas.length){
+    decir('ia', '¿Fue alguno de estos?', {chips: S.alternativas.map(e => [`${e.h.txt} · ${min(e.h.sub)}`, 'hito:' + e.k])}); S.alternativas = []; return;
   }
-  verHito(2);
-  S.fase = 'pensar'; S.intentos = 0; S.marcas = []; dibujar();
-  decir('ia', 'Antes de que te explique, piénsalo tú:<br><b>¿Qué pieza del rival podía atacar a tu dama aquí?</b> Tócala en el tablero.',
-    {cls: 'mpaso', et: 'Paso 1 · Piensa', chips: [['No sé, dame una pista', 'pista']]});
+  decir('ia', '¿Me lo cuentas de otra forma? Por ejemplo, qué pieza moviste o qué pasó después. O elige uno:', {chips: chipsErrores()});
+}
+// 1.2 Pensar: la pregunta sale del análisis de ese momento.
+function confirmar(k){
+  quitarChips(); S.candidatas = new Set(); verHito(k);
+  const h = H(), j = J[h.i];
+  if(h.tipo === 'bien'){ decir('ia', 'En este tramo jugaste bien: ninguna de tus jugadas perdió ventaja. ¿Revisamos un error?', {chips: chipsErrores()}); return; }
+  prepararMejor().catch(() => {});   // el motor busca la mejor jugada mientras el usuario piensa
+  let q, objetivo;
+  if(h.clase === 'perdiste'){
+    S.fen = j.antes; S.flechas = []; S.ultima = null;
+    S.correcto = h.mejor.to; objetivo = h.mejor.to;
+    q = `Volvamos a antes de tu jugada. Aquí podías ganar algo: <b>¿qué pieza del rival podías comerte?</b> Tócala.`;
+    S.piePensar = 'Toca la pieza del rival que podías comerte';
+  } else {
+    S.correcto = h.resp ? h.resp.from : null; objetivo = h.resp ? h.resp.to : null;
+    q = h.clase === 'cambio' ? `Comiste ${esc(de(j.captured, RIV()))}. <b>¿Qué pieza del rival podía recuperar?</b> Tócala en el tablero.`
+      : h.clase === 'come' ? `<b>¿Qué pieza del rival podía comerse ${esc(de(h.resp.captured, YO))}?</b> Tócala en el tablero.`
+      : h.clase === 'mate' ? '<b>¿Qué pieza del rival podía darte jaque mate?</b> Tócala en el tablero.'
+      : h.clase === 'jaque' ? '<b>¿Qué pieza del rival podía darte jaque?</b> Tócala en el tablero.'
+      : '<b>¿Qué pieza del rival aprovecha tu jugada?</b> Tócala en el tablero.';
+    S.piePensar = 'Toca en el tablero la pieza del rival que crees';
+  }
+  if(!S.correcto){ revelar(false); return; }
+  S.objetivo = objetivo; S.fase = 'pensar'; S.intentos = 0; dibujar();
+  decir('ia', 'Antes de que te explique, piénsalo tú:<br>' + q, {cls: 'mpaso', et: 'Paso 1 · Piensa', chips: [['No sé, dame una pista', 'pista']]});
 }
 function pista(){
-  quitarChips();
-  S.intentos++;
-  if(S.intentos === 1){
-    S.marcas = [['c4', 'pista'], ['d5', 'pista']]; dibujar();
-    decir('ia', 'Pista: mira la <b>diagonal</b> que sale de tu dama hacia arriba y a la derecha (casillas marcadas).', {et: 'Pista', chips: [['Muéstrame la respuesta', 'revelar']]});
-  } else revelar(false);
+  quitarChips(); S.intentos++;
+  if(S.intentos > 1){ revelar(false); return; }
+  const h = H(), fen = h.clase === 'perdiste' ? J[h.i].antes : J[h.i].despues;
+  const quien = new Chess(fen).get(S.correcto), obj = new Chess(fen).get(S.objetivo);
+  let txt;
+  if(h.clase === 'perdiste'){
+    S.marcas = [[h.mejor.from, 'pista']];
+    txt = `Pista: mira lo que puede hacer ${de(h.mejor.piece, YO)} (marcada).`;
+  } else if((h.clase === 'mate' || h.clase === 'jaque') && 'bqr'.includes(quien.type)){
+    S.marcas = [...entre(S.correcto, S.objetivo), S.objetivo].map(s => [s, 'pista']);
+    txt = 'Pista: mira la línea marcada: por ahí llega una pieza del rival a atacar a tu rey.';
+  } else if('bqr'.includes(quien.type)){
+    S.marcas = [...entre(S.correcto, S.objetivo), S.objetivo].map(s => [s, 'pista']);
+    txt = `Pista: mira la línea marcada que llega a ${obj && obj.color === YO ? de(obj.type, YO) : 'esa casilla'}.`;
+  } else {
+    S.marcas = [[S.objetivo, 'pista']];
+    txt = quien.type === 'n' ? 'Pista: es una pieza que salta por encima de las demás.' : quien.type === 'p' ? 'Pista: es la pieza más pequeña, muy cerca de la casilla marcada.' : 'Pista: es la pieza más importante del rival.';
+  }
+  dibujar();
+  decir('ia', esc(txt), {et: 'Pista', chips: [['Muéstrame la respuesta', 'revelar']]});
 }
+// 1.3 Entender por qué
 async function revelar(acerto){
-  quitarChips();
-  S.fase = 'explicar'; S.marcas = [];
-  S.flechas = [{from: 'd5', to: 'b3', tipo: 'amenaza'}]; dibujar();
-  decir('ia', (acerto ? '<b>¡Exacto!</b> ' : '') + 'Es el <b>alfil del rival</b>. La flecha naranja muestra cómo podía comerse tu dama.', {cls: 'mpaso', et: 'Paso 2 · Qué pasó'});
-  await espera(500);
-  decir('ia', 'Tu dama quedó en la misma diagonal que ese alfil y <b>ninguna de tus piezas la protegía</b>.', {chips: [['¿Y por qué es tan malo?', 'porque', true]]});
+  quitarChips(); S.fase = 'explicar'; limpiarTablero();
+  const h = H(), j = J[h.i], ex = acerto ? '<b>¡Exacto!</b> ' : '';
+  if(h.clase === 'perdiste'){
+    S.fen = j.antes; S.ultima = null; S.flechas = [{from: h.mejor.from, to: h.mejor.to, tipo: 'mejor'}]; dibujar();
+    decir('ia', `${ex}Es ${esc(de(h.mejor.captured, RIV()))}. ${esc(may(de(h.mejor.piece, YO)))} podía comérselo (flecha verde).`, {cls: 'mpaso', et: 'Paso 2 · Qué pasó'});
+    await espera(400);
+    decir('ia', `En vez de eso, ${esc(min(h.txt))}.`, {chips: [['¿Y por qué era mejor comer?', 'porque', true]]});
+    return;
+  }
+  if(!h.resp){ decir('ia', 'Después de tu jugada la partida terminó.', {chips: [['¿Qué jugada era mejor?', 'mejor', true]]}); return; }
+  S.fen = j.despues; S.ultima = {from: j.from, to: j.to}; S.flechas = [{from: h.resp.from, to: h.resp.to, tipo: 'amenaza'}]; dibujar();
+  const quien = de(h.resp.piece, RIV());
+  const que = h.clase === 'cambio' ? `La flecha naranja muestra cómo recuperaba: cambias ${de(j.piece, YO)} por ${de(j.captured, RIV())}.`
+    : h.clase === 'come' ? `La flecha naranja muestra cómo podía comerse ${de(h.resp.captured, YO)}.`
+    : h.clase === 'mate' ? 'Con esa jugada te daba jaque mate.' : h.clase === 'jaque' ? 'Con esa jugada te daba jaque.' : 'La flecha naranja muestra lo que haría.';
+  decir('ia', `${ex}Es <b>${esc(quien)}</b>. ${esc(que)}`, {cls: 'mpaso', et: 'Paso 2 · Qué pasó'});
+  await espera(400);
+  let seg = '';
+  if(h.clase !== 'come'){ decir('ia', 'Fíjate en la flecha antes de seguir.', {chips: [['¿Y por qué es tan malo?', 'porque', true]]}); return; }
+  if(h.clase === 'come'){
+    const tr = new Chess(j.despues); tr.move({from: h.resp.from, to: h.resp.to, promotion: 'q'});
+    const def = tr.moves({verbose: true}).filter(m => m.to === h.resp.to);
+    seg = !def.length ? `Ninguna de tus piezas protegía ${de(h.resp.captured, YO)}.`
+      : VAL[h.resp.captured] > VAL[h.resp.piece] ? `${may(de(h.resp.captured, YO))} estaba protegida, pero vale más que ${quien}.` : 'Estaba protegida, pero igual el rival gana algo después.';
+  } else seg = 'Eso pasa por la jugada que hiciste.';
+  decir('ia', esc(seg), {chips: [['¿Y por qué es tan malo?', 'porque', true]]});
+}
+function porqueTexto(){
+  const h = H(), j = J[h.i], d = EV[h.i + 1];
+  if(h.clase === 'perdiste'){
+    const def = defensas(j.antes, h.mejor.to);
+    return !def.length ? `${may(de(h.mejor.captured, RIV()))} quedaba sin protección: te lo podías comer gratis.`
+      : `Aunque el rival recuperara, ${de(h.mejor.captured, RIV())} vale ${VAL[h.mejor.captured]} y ${de(h.mejor.piece, YO)} vale ${VAL[h.mejor.piece]}: ganabas.`;
+  }
+  if(h.clase === 'mate') return 'Un jaque mate termina la partida: tu rey no tiene a dónde ir.';
+  if(h.clase === 'cambio'){ const p = perdidaLinea(j.despues, d.pv);
+    return p >= 1 ? `Después del cambio, si el rival sigue bien, pierdes ${queMaterial(p)}.` : `En piezas quedan parejos, pero la pieza del rival que recupera queda mejor ubicada que ${de(j.piece, YO)}: el rival gana posición.`; }
+  if(h.clase === 'come'){
+    const r = explicar(j.despues, h.resp, 999);
+    const p = perdidaLinea(j.despues, d.pv);
+    return r.porque + (r.porque.startsWith('Puedes recuperar: es un cambio parejo') && p >= 1 ? ` Pero después el rival gana ${queMaterial(p)}.` : '');
+  }
+  const p = perdidaLinea(j.despues, d.pv);
+  if(h.clase === 'jaque') return p >= 1 ? `El jaque te obliga a mover el rey, y en pocas jugadas pierdes ${queMaterial(p)}.` : 'El jaque te obliga a mover el rey y el rival gana tiempo para atacar.';
+  return p >= 1 ? `Si el rival juega bien, en pocas jugadas pierdes ${queMaterial(p)}.` : 'No pierdes piezas enseguida, pero el rival queda con mejor posición: tiene jugadas más fuertes que las tuyas.';
 }
 function porque(){
   quitarChips();
-  decir('ia', 'Si el alfil se come tu dama, tú puedes comerte el alfil con un peón. Pero cambias tu <b>dama (vale 9)</b> por un <b>alfil (vale 3)</b>: pierdes mucho.',
-    {cls: 'porque', et: 'Paso 3 · Por qué lo sé', chips: [['¿Qué hizo el rival?', 'rival', true]]});
+  decir('ia', esc(porqueTexto()), {cls: 'porque', et: 'Paso 3 · Por qué lo sé', chips: [['¿Qué jugada era mejor?', 'mejor', true], ['¿Qué hizo el rival?', 'rival']]});
+}
+// Por qué le sirvió (o no) al rival su jugada.
+function porqueRival(r){
+  const m = J[r], a = EV[r], d = EV[r + 1];
+  if(!a || !d) return 'La partida terminó.';
+  if(m.san.includes('#')) return 'Te dio jaque mate.';
+  const caidaR = ganar(-SG() * a.cp) - ganar(-SG() * d.cp);
+  const amen = [];
+  for(const fila of new Chess(m.despues).board()) for(const p of fila)
+    if(p && p.color === YO && p.type !== 'k' && ataques(m.despues, p.square).length && !defensas(m.despues, p.square).length) amen.push(de(p.type, YO));
+  if(caidaR >= 10) return `No le sirvió tanto: tenía una jugada mejor${amen.length ? `, aunque ahora ataca ${amen[0]}` : ''}.`;
+  if(m.captured) return `Comió ${de(m.captured, YO)} y quedó mejor.`;
+  if(amen.length) return `Ahora ataca ${lista(amen.slice(0, 2))}, que ${amen.length > 1 ? 'quedaron' : 'quedó'} sin defensa.`;
+  if(m.san.includes('+')) return 'Te dio jaque y ganó tiempo.';
+  const p = perdidaLinea(m.despues, d.pv);
+  return p >= 1 ? `Prepara ganarte ${queMaterial(p)} en pocas jugadas.` : 'Mejoró la posición de sus piezas sin arriesgar nada.';
 }
 function rival(){
   quitarChips();
-  const j = J[15]; S.fen = j.despues; S.ultima = j; S.flechas = [{from: j.from, to: j.to, tipo: 'real'}]; dibujar();
-  decir('ia', 'En tu partida el rival <b>no lo vio</b>: movió su dama hacia adelante. Tu dama se salvó por suerte.',
-    {chips: [['Probar otra jugada en su lugar', 'probar', true], ['¿Por qué no la comió?', 'nocomio']]});
+  const h = H(), real = J[h.i + 1];
+  if(!real){ decir('ia', 'La partida terminó con tu jugada.', {chips: [['¿Qué jugada era mejor?', 'mejor', true]]}); return; }
+  S.fen = real.despues; S.ultima = real; S.flechas = [{from: real.from, to: real.to, tipo: 'real'}]; limpiarTablero(); dibujar();
+  const vio = h.resp && real.from === h.resp.from && real.to === h.resp.to;
+  const et = vio ? 'El rival sí lo vio' : h.clase === 'perdiste' ? 'Lo que hizo el rival' : 'El rival no lo vio';
+  const txt = `<table class="v3comp"><tr><th></th><td><b>Tú</b></td><td><b>El rival</b></td></tr>
+    <tr><th>Hizo</th><td>${esc(fraseMia(J[h.i]))}</td><td>${esc(may(fraseRival(real)))}</td></tr>
+    <tr><th>Por qué</th><td>${esc(h.sub)}</td><td>${esc(porqueRival(h.i + 1))}</td></tr></table>`
+    + (!vio && h.clase !== 'perdiste' ? '<p style="margin:6px 0 0">Tuviste suerte: no aprovechó tu error.</p>' : '');
+  decir('ia', txt, {et, chips: [['¿Qué jugada era mejor?', 'mejor', true], ['Probar otra jugada en su lugar', 'probar'], ...(!vio && h.clase === 'come' ? [['¿Por qué no la comió?', 'nocomio']] : [])]});
 }
 
-// 3. Probar ideas que quedan en el mapa
-function probar(){
+// ---------- Ideas: el motor responde por el rival ----------
+function nuevoNodo(padre, datos){ const n = {id: ++S.nId, padre, hijos: [], plegado: false, ...datos}; if(padre) padre.hijos.push(n); return n; }
+const buscarNodo = (n, id) => n.id === id ? n : n.hijos.reduce((r, h) => r || buscarNodo(h, id), null);
+function explicar(fenIdea, resp, perdida){
+  if(!resp) return {txt: 'El rival no tiene jugadas', porque: 'Tu idea termina la partida.'};
+  const pieza = de(resp.piece, RIV());
+  const txt = resp.captured ? `${may(pieza)} come ${de(resp.captured, YO)}` : resp.san.includes('#') ? `${may(pieza)} te da jaque mate` : resp.san.includes('+') ? `${may(pieza)} te da jaque` : enroque(resp) ? 'El rival enroca' : `Mueve ${pieza}`;
+  let porque;
+  if(resp.captured){
+    const t = new Chess(fenIdea); t.move({from: resp.from, to: resp.to, promotion: 'q'});
+    const recupera = t.moves({verbose: true}).find(m => m.to === resp.to);
+    const neto = VAL[resp.captured] - (recupera ? VAL[resp.piece] : 0);
+    porque = !recupera ? `${may(de(resp.captured, YO))} quedaba sin protección: la pierdes gratis.`
+      : neto >= 2 ? `Puedes recuperar comiendo ${pieza}, pero pierdes más de lo que ganas: ${de(resp.captured, YO)} vale ${VAL[resp.captured]} y ${pieza} vale ${VAL[resp.piece]}.`
+      : 'Puedes recuperar: es un cambio parejo.';
+  } else porque = resp.san.includes('#') ? 'Es jaque mate: la partida termina.' : perdida >= 150 ? 'No pierdes nada ahora, pero el rival queda con amenazas para las próximas jugadas.'
+    : perdida >= 50 ? 'No pierdes nada, pero el rival se acomoda mejor.' : 'Ninguna de tus piezas queda en peligro y el rival no gana nada.';
+  return {txt, porque};
+}
+const clasificar = perdida => perdida < 50 ? 'bien' : perdida < 150 ? 'igual' : 'mal';
+async function calcularIdea(n){
+  const t = new Chess(n.fenIdea);
+  if(t.moves().length === 0){
+    const mate = t.in_checkmate();
+    Object.assign(n, {res: mate ? 'bien' : 'igual', rival: mate ? 'no tiene salida: jaque mate' : 'no puede mover: tablas', fen: n.fenIdea, cp: mate ? SG() * 10000 : 0, porque: 'Tu idea termina la partida.', queda: mate ? 'Ganas' : 'Tablas'});
+    return n;
+  }
+  const ev = await evaluar(n.fenIdea);
+  const resp = t.move({from: ev.mejor.slice(0, 2), to: ev.mejor.slice(2, 4), promotion: ev.mejor[4] || 'q'});
+  const perdida = SG() * (n.padre.cp - ev.cp);
+  const ex = explicar(n.fenIdea, resp, perdida);
+  Object.assign(n, {resp, fen: t.fen(), cp: ev.cp, res: clasificar(perdida), rival: min(ex.txt), porque: ex.porque, queda: comoQuedas(SG() * ev.cp)});
+  return n;
+}
+
+// ---------- Tarea 2 · ¿Qué jugada era mejor que la tuya? ----------
+function prepararMejor(){
+  const h = H(); if(!h || h.tipo === 'bien') return Promise.reject(new Error('sin momento'));
+  if(M2.i === h.i && M2.listo) return M2.listo;
+  for(const k of Object.keys(M2)) delete M2[k];
+  M2.i = h.i;
+  const j = J[h.i], raiz = {cp: EV[h.i].cp};
+  M2.listo = (async () => {
+    const mm = jugadaUci(j.antes, EV[h.i].mejor);
+    const t1 = new Chess(j.antes); t1.move({from: j.from, to: j.to, promotion: j.promotion || 'q'});
+    const t2 = new Chess(j.antes); t2.move(mm);
+    const igual = nombreInf(j) === nombreInf(mm);
+    M2.tuya = await calcularIdea({padre: raiz, fenIdea: t1.fen(), jugada: j, nombre: 'Tu jugada: ' + min(nombreIdea(j, {hijos: []})) + (igual ? ` (${detalle(j)})` : '')});
+    M2.mejor = await calcularIdea({padre: raiz, fenIdea: t2.fen(), jugada: mm, nombre: nombreInf(mm) + (igual ? ` (${detalle(mm)})` : '')});
+    // Es la mejor según el motor: se dice así, aunque a esta profundidad la cuenta varíe un poco.
+    M2.mejor.res = 'bien';
+    const gana = -perdidaLinea(j.antes, EV[h.i].pv);
+    const pierde = M2.mejor.resp && M2.mejor.resp.captured;
+    M2.mejor.porque = gana >= 1 ? `Si sigues bien, en pocas jugadas ganas ${gana >= 9 ? 'la dama del rival' : gana >= 5 ? 'una torre' : gana >= 3 ? 'una pieza' : 'un peón'}.`
+      : pierde && /gratis/.test(M2.mejor.porque) ? `Parece que regalas ${de(M2.mejor.resp.captured, YO)}, pero el motor ve que después el rival queda en problemas.`
+      : pierde ? 'Es un cambio parejo y tus piezas quedan mejor ubicadas.'
+      : 'Ninguna de tus piezas queda en peligro: es lo que más te conviene aquí.';
+    M2.raiz = raiz;
+  })();
+  M2.listo.catch(e => { console.warn(e); M2.listo = null; });
+  return M2.listo;
+}
+function mejor(){
+  quitarChips(); S.fase = 'adivinarMejor'; S.fen = J[H().i].antes; S.ultima = null; S.flechas = []; limpiarTablero(); todo();
+  ocupado('El motor está buscando la mejor jugada…');
+  prepararMejor().then(() => ocupado(''), () => ocupado(''));
+  decir('ia', `Volvimos a <b>antes de mover tu ${esc(piezaH())}</b>. Antes de que te la muestre: <b>¿qué pieza moverías tú?</b> Tócala.`,
+    {cls: 'mpaso', et: 'Paso 4 · La mejor jugada', chips: [['Muéstrame la mejor', 'ver-mejor']]});
+}
+async function verMejor(tocada){
+  if(S.fase !== 'adivinarMejor') return;
+  quitarChips(); S.fase = 'mejor';
+  try{ await prepararMejor(); }catch(e){ decir('ia', 'El motor no respondió. Recarga la página con Ctrl + F5.', {cls: 'alerta'}); return; }
+  ocupado(''); verJugada('mejor');
+  const m = M2.mejor.jugada;
+  const acierto = tocada == null ? '' : tocada === m.from ? '<b>¡Bien pensado!</b> Era esa pieza. ' : 'No era esa pieza. ';
+  decir('ia', `${acierto}La mejor era <b>${esc(M2.mejor.nombre)}</b> (flecha verde). ${esc(M2.mejor.porque)}`,
+    {cls: 'porque', et: 'La mejor jugada', chips: [['Ver tu jugada', 'ver:tuya'], ['Ver la mejor', 'ver:mejor'], ['Compararlas', 'cmp-mejor', true]]});
+}
+function verJugada(cual){
+  const j = M2[cual].jugada;
+  S.fen = J[H().i].antes; limpiarTablero(); S.ultima = null;
+  S.flechas = [{from: j.from, to: j.to, tipo: cual === 'mejor' ? 'mejor' : 'tuya'}]; dibujar();
+}
+function compararMejor(){
   quitarChips();
-  S.fase = 'probar'; S.fen = J[DAMA].antes; S.ultima = null; S.flechas = []; S.sel = null; S.marcas = [];
-  if(!S.ideas.length) S.ideas.push({uci: 'd1b3', ...IDEAS.d1b3});
-  todo();
-  decir('ia', 'Volvimos a <b>antes de mover tu dama</b>. Mueve la pieza que quieras en el tablero: cada idea se guarda en tu <b>mapa de ideas</b> (a la izquierda) para que veas a dónde te lleva.',
-    {cls: 'mpaso', et: 'Paso 4 · Prueba tu idea'});
+  decir('ia', tablaComparar(M2.tuya, {...M2.mejor, nombre: 'La mejor: ' + M2.mejor.nombre}),
+    {et: 'Tu jugada contra la mejor', chips: [['Probar otra jugada en su lugar', 'probar', true], ['Terminar este momento', 'cerrar']]});
+}
+
+// ---------- Tarea 3 · Probar otra jugada; el mapa crece en ramas ----------
+async function probar(){
+  quitarChips();
+  const h = H(), j = J[h.i];
+  S.fase = 'probar'; limpiarTablero();
+  if(!S.arbol || S.arbol.i !== h.i){
+    S.arbol = nuevoNodo(null, {i: h.i, nombre: `Antes de mover tu ${piezaH()}`, fen: j.antes, res: 'inicio', cp: EV[h.i].cp});
+    S.ultimoNodo = null; S.cmp = [];
+    const t = new Chess(j.antes); t.move({from: j.from, to: j.to, promotion: j.promotion || 'q'});
+    const n = nuevoNodo(S.arbol, {nombre: 'Lo que jugaste: ' + min(nombreIdea(j, {hijos: []})), jugada: j, fenIdea: t.fen(), res: 'calc'});
+    S.actual = S.arbol; S.fen = j.antes; todo();
+    ocupado('Preparando el mapa con el motor…');
+    try{ await calcularIdea(n); }catch(e){ console.warn(e); decir('ia', 'No pude encender el motor. Recarga la página con Ctrl + F5.', {cls: 'alerta'}); }
+    ocupado('');
+  }
+  irANodo(S.arbol, false);
+  decir('ia', `Volvimos a <b>antes de mover tu ${esc(piezaH())}</b>. Mueve la pieza que quieras: te digo qué hace el rival y la idea se guarda en tu <b>mapa de ideas</b>, a la izquierda.`,
+    {cls: 'mpaso', et: 'Paso 5 · Prueba tu idea'});
+}
+function irANodo(n, avisar = true){
+  S.actual = n; S.fen = n.fen; limpiarTablero();
+  S.ultima = n.resp ? {from: n.resp.from, to: n.resp.to} : null;
+  S.flechas = n.resp ? [{from: n.resp.from, to: n.resp.to, tipo: 'respuesta'}] : [];
+  S.fase = 'probar'; todo();
+  if(avisar && n !== S.arbol) decir('ia', `Volviste a tu idea <b>«${esc(min(n.nombre))}»</b>. ${n.resp ? 'La flecha naranja es lo que hizo el rival. ' : ''}Sigue jugando desde aquí y se abre una rama nueva.`, {chips: [['Terminar este momento', 'cerrar']]});
 }
 async function moverIdea(from, to){
-  const t = new Chess(J[DAMA].antes), m = t.move({from, to, promotion: 'q'});
+  const padre = S.actual, t = new Chess(padre.fen), m = t.move({from, to, promotion: 'q'});
   if(!m) return;
-  S.sel = null; S.fen = t.fen(); S.ultima = {from, to}; S.flechas = [{from, to, tipo: 'tuya'}]; dibujar();
-  const uci = from + to, I = IDEAS[uci];
-  decir('tu', `Pruebo: ${esc(I ? I.nombre.toLowerCase() : 'esta jugada')}`);
-  await pensar('Probando tu idea…', 1000);
-  if(!I){
-    S.ideas.push({uci, nombre: 'Tu idea', res: 'duda', resp: null});
-    pintarMapa();
-    decir('ia', 'Idea guardada en tu mapa. En este prototipo la respuesta del rival está preparada para <b>la torre al centro</b> y <b>el peón al centro</b>; en la app la calcula el motor.',
-      {chips: [['Probar otra idea', 'probar']]});
-    return;
-  }
-  S.flechas = [{from: I.resp.from, to: I.resp.to, tipo: 'respuesta'}]; dibujar();
-  if(!S.ideas.some(d => d.uci === uci)) S.ideas.push({uci, ...I});
-  S.elegidas = []; pintarMapa();
-  const sello = {bien: '✓ Buena idea', igual: '≈ Casi igual', mal: '✗ Mala idea'}[I.res];
-  decir('ia', `<b>${sello}.</b> El rival ${esc(I.resp.txt)} (flecha naranja).<br>${esc(I.queda)}.<br><i>Por qué:</i> ${esc(I.porque)}`, {cls: I.res === 'mal' ? '' : 'porque', et: 'Resultado de tu idea',
-    chips: [['Probar otra idea', 'probar'], ...(S.ideas.length > 1 ? [['Comparar mis ideas', 'comparar', true]] : []), ['Terminar este momento', 'cerrar']]});
+  const n = nuevoNodo(padre, {nombre: nombreIdea(m, padre), jugada: m, fenIdea: t.fen(), res: 'calc'});
+  S.ultimoNodo = n; S.actual = n; S.fen = n.fenIdea; S.ultima = {from, to}; S.flechas = [{from, to, tipo: 'tuya'}]; limpiarTablero();
+  S.fase = 'adivinar'; todo();
+  decir('tu', esc(n.nombre));
+  ocupado('El motor está calculando la respuesta del rival…');
+  const calculo = calcularIdea(n).catch(e => { console.warn(e); n.error = true; });
+  S.adivina = {n, calculo};
+  if(new Chess(n.fenIdea).moves().length === 0 || S.adivinadas >= 2){ await calculo; mostrarRespuesta(null); return; }
+  S.adivinadas++;
+  decir('ia', 'Antes de mostrarte: <b>¿qué pieza crees que moverá el rival?</b> Tócala en el tablero.', {cls: 'mpaso', et: 'Piensa primero', chips: [['Mostrar la respuesta', 'ver-resp']]});
 }
-function comparar(a, b){
+async function mostrarRespuesta(tocada){
   quitarChips();
-  const A = S.ideas[a], B = S.ideas[b], fila = (k, f) => `<tr><th>${k}</th><td>${f(A)}</td><td>${f(B)}</td></tr>`;
-  decir('ia', `<table class="v3comp"><tr><th></th><td><b>${esc(A.nombre)}</b></td><td><b>${esc(B.nombre)}</b></td></tr>
-    ${fila('El rival', d => d.resp ? esc(d.resp.txt) : '—')}${fila('Quedas', d => esc(d.queda || '—'))}${fila('Por qué', d => esc(d.porque || '—'))}</table>`,
-    {et: 'Comparación de tus ideas', chips: [['Probar otra idea', 'probar'], ['Terminar este momento', 'cerrar', true]]});
+  const {n, calculo} = S.adivina || {}; if(!n) return;
+  S.adivina = null;
+  await calculo; ocupado('');
+  if(n.error){ decir('ia', 'El motor no respondió. Prueba la idea otra vez.', {cls: 'alerta'}); S.fase = 'probar'; pintarMapa(); return; }
+  S.fase = 'probar'; S.actual = n; S.fen = n.fen; limpiarTablero();
+  if(n.resp){ S.ultima = {from: n.resp.from, to: n.resp.to}; S.flechas = [{from: n.resp.from, to: n.resp.to, tipo: 'respuesta'}]; }
+  todo();
+  const acierto = tocada == null ? '' : tocada === n.resp?.from ? '<b>¡Acertaste!</b> ' : 'No era esa pieza. ';
+  const sello = {bien: '✓ Buena idea', igual: '≈ Más o menos', mal: '✗ Mala idea'}[n.res];
+  decir('ia', `${acierto}<b>${sello}.</b> ${esc(may(n.rival))}${n.resp ? ' (flecha naranja)' : ''}.<br><i>Por qué:</i> ${esc(n.porque)}`,
+    {cls: n.res === 'mal' ? 'alerta' : 'porque', et: 'Resultado de tu idea',
+     chips: [['Seguir jugando desde aquí', 'seguir'], ['Probar otra desde el inicio', 'raiz'], ['Terminar este momento', 'cerrar']]});
+}
+const SELLO = {bien: '✓', igual: '≈', mal: '✗'};
+function tablaComparar(A, B){
+  const fila = (k, f) => `<tr><th>${k}</th><td>${f(A)}</td><td>${f(B)}</td></tr>`;
+  return `<table class="v3comp"><tr><th></th><td><b>${SELLO[A.res] || ''} ${esc(A.nombre)}</b></td><td><b>${SELLO[B.res] || ''} ${esc(B.nombre)}</b></td></tr>
+    ${fila('El rival', d => esc(may(d.rival || '—')))}${fila('Quedas', d => esc(d.queda || '—'))}${fila('Por qué', d => esc(d.porque || '—'))}</table>`;
+}
+function comparar(){
+  const [A, B] = S.cmp;
+  decir('ia', tablaComparar(A, B), {et: 'Comparación de tus ideas', chips: [['¿Cuál me conviene?', 'conviene', true]]});
+}
+function conviene(){
+  quitarChips();
+  const [A, B] = S.cmp, orden = {bien: 0, igual: 1, mal: 2};
+  const m = orden[A.res] === orden[B.res] ? (SG() * A.cp >= SG() * B.cp ? A : B) : orden[A.res] < orden[B.res] ? A : B;
+  decir('ia', `Te conviene <b>«${esc(min(m.nombre))}»</b>. ${esc(m.porque)}`, {cls: 'porque', chips: [['Terminar este momento', 'cerrar', true], ['Seguir probando', 'raiz']]});
+}
+function deshacer(){
+  const n = S.ultimoNodo; if(!n || !n.padre) return;
+  n.padre.hijos = n.padre.hijos.filter(h => h !== n); S.cmp = S.cmp.filter(x => x !== n);
+  S.ultimoNodo = null; S.adivina = null; quitarChips(); ocupado('');
+  irANodo(n.padre, false);
+  decir('ia', `Quité tu última idea («${esc(min(n.nombre))}»). Prueba otra cuando quieras.`, {chips: [['Terminar este momento', 'cerrar']]});
 }
 
-// 4. Cerrar lo aprendido
+// Preguntas sobre una pieza, respondidas con el tablero.
+function preguntarPieza(cmd){
+  const sq = S.pieza, p = new Chess(S.fen).get(sq); if(!p) return;
+  const quien = de(p.type, p.color), otro = p.color === 'w' ? 'b' : 'w';
+  const nombres = ms => [...new Set(ms.map(m => de(m.piece, m.color)))];
+  S.marcas = [[sq, 'toque']]; S.destinosVer = []; S.flechas = [];
+  const mv = movimientos(S.fen, sq), come = [...new Set(mv.filter(m => m.captured).map(m => de(m.captured, otro)))];
+  let txt;
+  if(cmd === 'hace'){
+    const a = ataques(S.fen, sq), d = defensas(S.fen, sq);
+    txt = `${may(quien)} puede ir a ${mv.length} casilla${mv.length === 1 ? '' : 's'}. ` + (come.length ? `Ataca a ${lista(come)}.` : 'Ahora no ataca a ninguna pieza.')
+      + (a.length && !d.length ? ' <b>Ojo:</b> la atacan y nadie la defiende.' : '');
+  } else if(cmd === 'ataca'){
+    const a = ataques(S.fen, sq), d = defensas(S.fen, sq);
+    a.forEach(m => S.marcas.push([m.from, 'ataca'])); d.forEach(m => S.marcas.push([m.from, 'defiende']));
+    if(a[0]) S.flechas = [{from: a[0].from, to: sq, tipo: 'amenaza'}];
+    txt = (a.length ? `La atacan: ${lista(nombres(a))} (borde naranja).` : 'Nadie la ataca ahora.') + ' '
+      + (d.length ? `La defienden: ${lista(nombres(d))} (borde verde).` : 'Nadie la defiende.') + (a.length && !d.length ? ' <b>Está en peligro.</b>' : '');
+  } else {
+    S.destinosVer = mv.map(m => m.to);
+    txt = mv.length ? `Puede ir a ${mv.length} casilla${mv.length === 1 ? '' : 's'} (puntos azules).` + (come.length ? ` Puede comer a ${lista(come)}.` : '') : `${may(quien)} no puede moverse ahora.`;
+  }
+  decir('tu', {hace: `¿Qué hace ${esc(quien)}?`, ataca: `¿Quién ataca a ${esc(quien)}?`, va: `¿A dónde puede ir ${esc(quien)}?`}[cmd]);
+  decir('ia', txt, {et: 'Lo veo en el tablero'});
+  dibujar();
+}
+
+// ---------- Cerrar lo aprendido ----------
 function cerrar(){
-  quitarChips(); S.fase = 'cierre';
-  decir('ia', '<b>¿Qué te llevas de este momento?</b> Escríbelo con tus palabras.', {cls: 'mpaso', et: 'Paso 5 · Lo que aprendiste',
-    chips: [['Antes de mover la dama, mirar qué piezas la atacan', 'di:Antes de mover la dama, mirar qué piezas la atacan']]});
+  quitarChips(); S.fase = 'cierre'; limpiarTablero(); dibujar(); pintarMomento();
+  const c = H().clase;
+  const frase = c === 'cambio' ? 'Antes de cambiar piezas, mirar cómo queda todo después'
+    : c === 'come' ? 'Antes de mover, mirar si el rival puede comerse alguna de mis piezas'
+    : c === 'perdiste' ? 'Antes de mover, mirar si puedo comerme alguna pieza del rival'
+    : c === 'mate' || c === 'jaque' ? 'Antes de mover, mirar los jaques que puede darme el rival' : 'Antes de mover, pensar qué haría el rival';
+  decir('ia', '<b>¿Qué te llevas de este momento?</b> Escríbelo con tus palabras.', {cls: 'mpaso', et: 'Paso 6 · Lo que aprendiste', chips: [[frase, 'di:' + frase]]});
 }
 function guardarAprendido(txt){
-  quitarChips(); S.fase = 'fin'; S.aprendido = txt;
-  decir('ia', `Guardado: <b>«${esc(txt)}»</b>.<br>Hay otro momento parecido: <b>cuando tu dama comió un peón</b> y la torre del rival salió a perseguirla. ¿Lo vemos?`,
-    {chips: [['Sí, ver ese momento', 'hito:3', true]]});
+  quitarChips(); S.fase = 'fin';
+  const h = H(), otros = errores().filter(x => x.k !== S.hito);
+  const par = otros.find(x => x.h.clase === h.clase) || otros[0];
+  decir('ia', `Guardado: <b>«${esc(txt)}»</b>.` + (par ? `<br>Hay otro momento ${par.h.clase === h.clase ? 'parecido' : 'para revisar'}: <b>cuando ${esc(min(par.h.txt))}</b>. ¿Lo vemos?` : '<br>Era tu único error en esta partida.'),
+    {chips: par ? [['Sí, ver ese momento', 'hito:' + par.k, true]] : []});
 }
 
 // ---------- Eventos ----------
-async function alClic(sq){
+function alClic(sq){
+  if(!LISTO) return;
+  const t = new Chess(S.fen), p = t.get(sq);
   if(S.fase === 'pensar'){
-    if(sq === 'd5'){ revelar(true); return; }
-    const p = new Chess(S.fen).get(sq);
+    if(sq === S.correcto){ revelar(true); return; }
     S.marcas = [[sq, 'toque']]; dibujar();
-    decir('tu', p ? 'Toqué esta pieza' : 'Toqué esta casilla');
-    if(S.intentos === 0){ S.intentos = 0; pista(); } else revelar(false);
+    decir('tu', p ? `Toqué ${esc(de(p.type, p.color))}` : 'Toqué esta casilla');
+    if(S.intentos === 0) pista(); else revelar(false);
     return;
   }
-  if(S.fase === 'probar'){
-    const t = new Chess(J[DAMA].antes), p = t.get(sq);
-    if(S.sel && t.moves({square: S.sel, verbose: true}).some(m => m.to === sq)){ moverIdea(S.sel, sq); return; }
-    S.sel = p && p.color === 'w' ? sq : null; dibujar(); return;
-  }
-  // En cualquier otro momento: tocar una pieza es preguntar por ella.
-  const p = new Chess(S.fen).get(sq);
-  if(!p) return;
-  S.marcas = [[sq, 'toque']]; dibujar();
-  decir('tu', '¿Qué hace esta pieza aquí?');
-  await pensar('Mirando esa pieza…', 600);
-  decir('ia', S.fen === J[DAMA].despues && PIEZAS[sq] ? PIEZAS[sq] : 'Esta pieza no es lo importante de este momento. Prueba con las que están cerca de tu dama.');
+  if(S.fase === 'adivinarMejor'){ if(p && p.color === YO){ S.marcas = [[sq, 'toque']]; dibujar(); decir('tu', `Movería ${esc(de(p.type, p.color))}`); verMejor(sq); } return; }
+  if(S.fase === 'adivinar'){ if(p && p.color !== YO){ S.marcas = [[sq, 'toque']]; dibujar(); decir('tu', `Creo que moverá ${esc(de(p.type, p.color))}`); mostrarRespuesta(sq); } return; }
+  if(S.fase === 'probar' && S.sel && t.moves({square: S.sel, verbose: true}).some(m => m.to === sq)){ moverIdea(S.sel, sq); return; }
+  if(!p){ limpiarTablero(); dibujar(); return; }
+  S.pieza = sq; S.marcas = [[sq, 'toque']]; S.destinosVer = [];
+  S.sel = S.fase === 'probar' && p.color === YO && t.turn() === YO ? sq : null;
+  dibujar();
 }
 document.addEventListener('click', e => {
-  const h = e.target.closest('[data-hito]');
-  if(h){ const k = +h.dataset.hito; if(k > 3){ decir('ia', 'Es un momento del ejemplo de partida larga, para mostrar cómo se ordenan los momentos.'); return; }
-    S.fase = 'inicio'; quitarChips(); proponer(k); return; }
-  const n = e.target.closest('[data-idea]');
-  if(n){ const k = +n.dataset.idea, d = S.ideas[k];
-    S.elegidas = S.elegidas.includes(k) ? S.elegidas.filter(x => x !== k) : [...S.elegidas.slice(-1), k];
-    const t = new Chess(J[DAMA].antes); t.move({from: d.uci.slice(0, 2), to: d.uci.slice(2, 4)});
-    S.fen = t.fen(); S.ultima = {from: d.uci.slice(0, 2), to: d.uci.slice(2, 4)}; S.flechas = d.resp ? [{from: d.resp.from, to: d.resp.to, tipo: 'respuesta'}] : []; S.sel = null;
-    todo();
-    if(S.elegidas.length === 2) comparar(...S.elegidas);
-    return; }
-  if(e.target.closest('#escala')){ S.larga = !S.larga; pintarHitos(); return; }
+  if(e.target.closest('#otra')){ decir('ia', 'Pega aquí el link de tu partida de Lichess, por ejemplo <i>lichess.org/AbCdEfGh</i>, o el texto de la partida (PGN) si es de otra página.', {chips: [['Volver a la partida de ejemplo', 'ejemplo']]}); $('txt').focus(); return; }
+  if(!LISTO && !e.target.closest('[data-acc^="color"]')) return;
+  const h = e.target.closest('[data-hito]'); if(h){ proponer(+h.dataset.hito); return; }
+  const c = e.target.closest('[data-cmd]'); if(c){ preguntarPieza(c.dataset.cmd); return; }
+  const pl = e.target.closest('[data-plg]'); if(pl){ const n = buscarNodo(S.arbol, +pl.dataset.plg); n.plegado = !n.plegado; pintarMapa(); return; }
+  const cm = e.target.closest('[data-cmp]');
+  if(cm){ const n = buscarNodo(S.arbol, +cm.dataset.cmp);
+    S.cmp = S.cmp.includes(n) ? S.cmp.filter(x => x !== n) : [...S.cmp.slice(-1), n]; pintarMapa();
+    if(S.cmp.length === 2){ quitarChips(); comparar(); } return; }
+  const nd = e.target.closest('[data-nodo]'); if(nd){ const n = buscarNodo(S.arbol, +nd.dataset.nodo); if(S.fase === 'adivinar' || !n || n.res === 'calc' || !n.fen) return; quitarChips(); irANodo(n); return; }
+  if(e.target.closest('#deshacer')){ deshacer(); return; }
   const b = e.target.closest('[data-acc]');
   if(!b) return;
   const [acc, arg] = b.dataset.acc.split(/:(.*)/s);
   if(acc === 'di'){ enviar(arg); return; }
-  ({si: () => confirmar(+arg), no: otroMomento, hito: () => { quitarChips(); S.fase = 'inicio'; proponer(+arg); }, pista, revelar: () => revelar(false), porque, rival, probar,
-    nocomio: () => { quitarChips(); decir('ia', 'No puedo saber qué pensó tu rival. Lo más probable es que no viera la diagonal: es un error fácil de pasar por alto, también para ti.', {chips: [['Probar otra jugada en su lugar', 'probar', true]]}); },
-    comparar: () => comparar(S.ideas.length - 2, S.ideas.length - 1), cerrar}[acc] || (() => {}))();
+  ({si: () => confirmar(+arg), no: otroMomento, hito: () => proponer(+arg), pista, revelar: () => revelar(false), porque, rival, probar,
+    nocomio: () => { quitarChips(); decir('ia', 'No puedo saber qué pensó tu rival. Lo más probable es que no lo viera: es un error fácil de pasar por alto, también para ti.', {chips: [['¿Qué jugada era mejor?', 'mejor', true], ['Probar otra jugada en su lugar', 'probar']]}); },
+    'ver-resp': () => mostrarRespuesta(null),
+    mejor, 'ver-mejor': () => verMejor(null), ver: () => verJugada(arg), 'cmp-mejor': compararMejor,
+    seguir: () => { quitarChips(); decir('ia', 'Mueve otra pieza desde esta posición: se abre una rama nueva dentro de esta idea.'); },
+    raiz: () => { quitarChips(); irANodo(S.arbol, false); decir('ia', `Volviste a <b>antes de mover tu ${esc(piezaH())}</b>. Prueba otra idea.`); },
+    color: () => { quitarChips(); const p = PEND; PEND = null; if(p) usarPartida(p.pgn, {...p, color: arg}); },
+    ejemplo: () => { quitarChips(); usarPartida(EJEMPLO, {fuente: 'ejemplo', color: 'w'}); },
+    conviene, cerrar}[acc] || (() => {}))();
 });
 function enviar(txt){
   txt = txt.trim(); if(!txt) return;
+  if(/(^|[\s\]])1\.\s*[a-hNBRQKO]/.test(txt) && txt.length > 25){ decir('tu', 'Pegué el texto de una partida'); quitarChips(); usarPartida(txt, {fuente: 'PGN'}); return; }
   decir('tu', esc(txt));
+  if(RE_LICHESS.test(txt)){ cargarLichess(txt); return; }
+  if(!LISTO){ decir('ia', 'Todavía estoy revisando tu partida. Un momento…'); return; }
   if(S.fase === 'cierre'){ guardarAprendido(txt); return; }
   if(/por ?qu[eé]/i.test(txt) && S.fase === 'explicar'){ porque(); return; }
-  if(S.fase === 'inicio' || S.fase === 'fin' || /momento|cuando|dama|alfil|pe[oó]n|perd/i.test(txt)){ S.fase = 'inicio'; buscarMomento(txt); return; }
-  decir('ia', 'En este prototipo puedo buscar momentos de tu partida («cuando moví la dama») y explicarte paso a paso. En la app real, la pregunta va al motor y a la IA.');
+  if(/lichess|link|otra partida/i.test(txt)){ decir('ia', 'Pega aquí el link completo de tu partida de Lichess, por ejemplo <i>lichess.org/AbCdEfGh</i>.'); return; }
+  if(S.fase === 'inicio' || S.fase === 'fin' || /momento|cuando|perd|mov[ií]|com[ií]|error/i.test(txt)){ buscarMomento(txt); return; }
+  decir('ia', 'Para preguntar por una pieza, tócala en el tablero. Para buscar otro momento, escribe por ejemplo «cuando moví el alfil».');
 }
 $('entrada').addEventListener('submit', e => { e.preventDefault(); enviar($('txt').value); $('txt').value = ''; });
-inicio();
+
+window.IAJv3 = {estado: () => ({S, J, HITOS, EV, YO, LISTO})};   // solo para las pruebas automáticas
+// Arranque: ?partida=<link de Lichess> abre esa partida; si no, la de ejemplo.
+reiniciar(); todo();
+const q = new URLSearchParams(location.search).get('partida');
+if(q && RE_LICHESS.test(q)) cargarLichess(q); else usarPartida(EJEMPLO, {fuente: 'ejemplo', color: 'w'});
 })();
 </script>
 </body>
